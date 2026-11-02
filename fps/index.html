@@ -907,18 +907,18 @@ const heldWeapon = a => (a.isMe ? weapon : a.weapon || 'rifle');
 // loadout screen entries: [key, name, description]
 const LOADOUT = {
   primary: [
-    ['rifle', '돌격소총', '레드닷 조준경, 연사. 어느 거리에서나 무난해요.'],
-    ['smg', '기관단총', '아주 빠른 연사, 빠른 이동. 가까운 실내전에 강해요.'],
-    ['shotgun', '산탄총', '한 발에 산탄 9개. 가까우면 한 방, 멀면 약해요.'],
-    ['sniper', '저격총', '스코프, 몸통 한 방. 연사와 이동이 느려요.'],
+    ['rifle', '돌격소총', '레드닷 조준경 · 연사 · 모든 거리에서 무난'],
+    ['smg', '기관단총', '매우 빠른 연사 · 빠른 이동 · 근거리 실내전에 강함'],
+    ['shotgun', '산탄총', '산탄 9발 · 근거리 한 방 · 원거리 약함'],
+    ['sniper', '저격총', '스코프 · 몸통 한 방 · 느린 연사와 이동'],
   ],
   secondary: [
-    ['pistol', '권총', '빠른 반자동 12발.'],
-    ['revolver', '리볼버', '6발. 느리지만 한 발이 강해요.'],
+    ['pistol', '권총', '빠른 반자동 · 12발'],
+    ['revolver', '리볼버', '6발 · 느리지만 강한 한 발'],
   ],
   equip: [
-    ['nades', '수류탄 2개', '수류탄 2개를 들고 시작해요.'],
-    ['armor', '방탄조끼', '받는 피해 30% 감소. 수류탄 없이 시작해요.'],
+    ['nades', '수류탄 2개', '수류탄 2개 지급'],
+    ['armor', '방탄조끼', '받는 피해 30% 감소 · 수류탄 없음'],
   ],
 };
 
@@ -2251,7 +2251,7 @@ const playSnd = (key, opts) => !!(window.SND && AC && settings.volume > 0 && SND
 function soundWarn(list) {
   console.warn('효과음 파일을 못 불러옴:', list);
   const el = document.createElement('div'); el.className = 'sndWarn';
-  el.textContent = `효과음 파일 ${list.length}개를 불러오지 못해서 그 소리는 기본 효과음으로 나와요.`;
+  el.textContent = `효과음 파일 ${list.length}개 불러오기 실패 · 해당 소리는 기본 효과음으로 재생됩니다.`;
   document.body.appendChild(el); setTimeout(() => el.remove(), 7000);
 }
 // a bullet hitting someone, heard from where it hit (my own body: right here)
@@ -2468,7 +2468,7 @@ function damage(victim, amount, attacker, weapon, head, from) {
   pushFeed(attacker || victim, victim, weapon, head);
   dropPickup(victim);
   if (!victim.isMe) victim.deathT = 0;
-  else { showCenter('사망', `${attacker && attacker !== victim ? attacker.name + '에게 당했어요' : '자폭했어요'} · ${RESPAWN}초 후 부활`); setAim(false); }
+  else { showCenter('사망', `${attacker && attacker !== victim ? '처치자: ' + attacker.name : '자폭'} · ${RESPAWN}초 후 부활`); setAim(false); }
   if ((G.score.blue >= GOAL || G.score.red >= GOAL) && G.state === 'play') endMatch();
   return true;
 }
@@ -3453,7 +3453,7 @@ function showPause() {
   loadoutOpen = false; $('card').className = 'card';
   $('card').innerHTML = `
     <h2>일시정지</h2>
-    <p>블루 ${G.score.blue} : ${G.score.red} 레드 · 먼저 ${GOAL}킬을 내는 팀이 이겨요</p>
+    <p>블루 ${G.score.blue} : ${G.score.red} 레드 · 목표 ${GOAL}킬</p>
     <button class="btn" type="button" data-act="resume">계속하기</button>
     <button class="btn ghost" type="button" data-act="loadout">무기 변경 (B)</button>
     <div class="grps">${grpHtml('game', '게임 설정', '조작 · 감도 · 소리 · 화면', settingsHtml())}</div>
@@ -3903,7 +3903,7 @@ function loadoutHtml(inMatch) {
     </div></div>`;
   return `
     <h2>무기 선택</h2>
-    ${inMatch ? '<p class="keep lo-note">바꾼 무기는 다음 부활부터 적용돼요.</p>' : ''}
+    ${inMatch ? '<p class="keep lo-note">변경한 무기는 다음 부활부터 적용됩니다.</p>' : ''}
     ${sec('primary', '주무기')}
     ${sec('secondary', '보조무기')}
     ${sec('equip', '장비')}
@@ -3929,7 +3929,7 @@ window.addEventListener('keydown', e => {
   pickLoadout(...all[n - 1]);
 });
 // shown on the menu so it is easy to tell whether the browser has the newest upload
-const GAME_VERSION = '1.0 (10-27 #54)';
+const GAME_VERSION = '1.0 (11-02 #55)';
 function showMenu() {
   G.state = 'menu'; loadoutOpen = false; clearEnding(); $('card').className = 'card';
   $('hud').hidden = true; $('touch').hidden = true;
@@ -3942,7 +3942,7 @@ function showMenu() {
       ${grpHtml('map', '맵 설정', mapSummary(), mapSettingsHtml())}
       ${grpHtml('game', '게임 설정', '조작 · 감도 · 소리 · 화면', settingsHtml())}
     </div>
-    ${GPU_SOFT ? `<p class="err" style="margin:10px 0 0">브라우저의 그래픽 가속이 꺼져 있어서 게임이 아주 느려요. 크롬 설정 → 시스템 → '가능한 경우 그래픽 가속 사용'을 켜고 크롬을 다시 시작해 주세요. 브라우저 설정을 바꾸기 싫다면 Windows용 <a href="https://github.com/Hany36/Hany36/releases/tag/desktop" target="_blank" style="color:inherit;text-decoration:underline">PC 버전(Jammini_FPS_1.0.exe)</a>을 받아 실행해 보세요(평소 브라우저 설정은 그대로 두고, 게임에서만 그래픽카드를 써요).</p>` : ''}
+    ${GPU_SOFT ? `<p class="err" style="margin:10px 0 0">브라우저의 그래픽 가속이 꺼져 있어 게임이 매우 느립니다. 해결: 크롬 설정 → 시스템 → '가능한 경우 그래픽 가속 사용' 켜기 → 크롬 다시 시작. 또는 Windows용 <a href="https://github.com/Hany36/Hany36/releases/tag/desktop" target="_blank" style="color:inherit;text-decoration:underline">PC 버전(Jammini_FPS_1.0.exe)</a> 실행(브라우저 설정은 그대로 두고 게임에서만 그래픽카드 사용).</p>` : ''}
     <p style="margin:10px 0 0;text-align:center;font-size:13px"><a href="model-preview.html" target="_blank" style="color:inherit;opacity:.8">캐릭터 동작 · 무기 미리보기</a> · <a href="https://github.com/Hany36/Hany36/blob/claude/jolly-pascal-dtmrqz/fps/ASSET_CREDITS.md" target="_blank" style="color:inherit;opacity:.8">에셋 출처 (모델 제작자 · 라이선스)</a></p>
     <p style="margin:6px 0 0;text-align:center;font-size:12px;opacity:.6">버전 ${GAME_VERSION}${GPU_NAME ? ' · ' + GPU_NAME.replace(/[<>&"]/g, '').replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 70) : ''}</p>`;
   bindSliders();
@@ -4082,10 +4082,10 @@ function netNewPeer(id) {
   return netLoadLib().then(P => new P(id, { debug: 0 }));
 }
 const NET_ERR = {
-  'unavailable-id': '그 코드는 이미 쓰이고 있어요. 다시 만들어 주세요.', 'peer-unavailable': '그 코드의 방을 찾지 못했어요. 코드를 확인하고, 방장이 대기실에 있는지 확인해 주세요.',
-  network: '연결 중개 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요.', 'server-error': '연결 중개 서버에 문제가 있어요. 잠시 뒤 다시 해 주세요.',
-  'browser-incompatible': '이 브라우저는 직접 연결을 지원하지 않아요.', lib: '연결 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
-  timeout: '연결이 되지 않아요. 한쪽 네트워크(회사·학교 망, 일부 휴대폰 데이터)가 직접 연결을 막고 있을 수 있어요.',
+  'unavailable-id': '이미 사용 중인 코드입니다. 방을 다시 만드십시오.', 'peer-unavailable': '방을 찾을 수 없습니다. 코드와 방장의 대기실 입장 여부를 확인하십시오.',
+  network: '연결 중개 서버에 접속할 수 없습니다. 인터넷 연결을 확인하십시오.', 'server-error': '연결 중개 서버에 문제가 있습니다. 잠시 후 다시 시도하십시오.',
+  'browser-incompatible': '이 브라우저는 직접 연결을 지원하지 않습니다.', lib: '연결 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하십시오.',
+  timeout: '연결할 수 없습니다. 한쪽 네트워크(회사·학교 망, 일부 휴대폰 데이터)가 직접 연결을 막고 있을 수 있습니다.',
 };
 function netStatus(msg, bad) { NET.state = msg; const el = $('netStatus'); if (el) { el.textContent = msg; el.className = bad ? 'err' : ''; } }
 function netSend(obj) { if (NET.conn && NET.conn.open) { try { NET.conn.send(obj); } catch (e) { /* dropped */ } } }
@@ -4104,7 +4104,7 @@ function showOnline(msg) {
   G.state = 'menu'; loadoutOpen = false; NET.lobby = false; $('card').className = 'card';
   $('card').innerHTML = `
     <h2>친구와 온라인</h2>
-    <p class="keep">방장이 방을 만들면 4글자 코드가 나와요. 친구는 같은 게임 주소를 열고 코드를 입력하면 들어와요. 계정은 필요 없어요. 맵(${MAP_META.n})은 방을 만들기 전에 메인 메뉴에서 골라 주세요.</p>
+    <p class="keep">방장: 방 만들기 → 4글자 코드 생성 · 친구: 같은 게임 주소에서 코드 입력 · 계정 불필요 · 맵: ${MAP_META.n} (대기실에서 변경 가능)</p>
     <div class="row"><label for="nick">닉네임</label><input id="nick" maxlength="10" value="${netNick().replace(/[<>"&]/g, '')}" autocomplete="off"></div>
     <button class="btn" type="button" data-act="host">방 만들기</button>
     <div class="row"><label for="joinCode">방 코드</label><input id="joinCode" maxlength="4" placeholder="예: K7QX" autocomplete="off" style="text-transform:uppercase"><button class="btn ghost" type="button" data-act="join" style="height:40px;width:90px">참가</button></div>
@@ -4125,16 +4125,16 @@ function showLobby() {
     <h2>대기실</h2>
     <div class="netcode">${NET.code || '····'}<small>방 코드</small></div>
     ${host && NET.code ? `<button class="btn ghost" type="button" data-act="invite">초대 링크 복사 (누르면 바로 참가)</button>` : ''}
-    <p class="keep">${host ? (joined ? `<b>${esc(NET.peerName)}</b> 님이 들어왔어요.` : '친구에게 이 코드를 알려 주세요. 기다리는 중…') : `방장 <b>${esc(NET.peerName)}</b> 님이 시작하기를 기다리는 중…`}</p>
-    <p class="keep">맵 ${mapName} · 목표 ${goal}킬 · ${mins}분 · 5 대 5 (빈자리는 봇)${host ? '' : ' · 맵과 규칙은 방장이 정해요'}</p>
-    <span class="lab" style="font-size:12px;font-weight:700;color:var(--muted)">모드${host ? '' : ' (방장이 정해요)'}</span>
+    <p class="keep">${host ? (joined ? `<b>${esc(NET.peerName)}</b> 님 입장` : '친구에게 코드 전달 · 입장 대기 중…') : `방장 <b>${esc(NET.peerName)}</b> 님의 시작 대기 중…`}</p>
+    <p class="keep">맵 ${mapName} · 목표 ${goal}킬 · ${mins}분 · 5 대 5 (빈자리는 봇)${host ? '' : ' · 맵·규칙: 방장 설정'}</p>
+    <span class="lab" style="font-size:12px;font-weight:700;color:var(--muted)">모드${host ? '' : ' (방장 설정)'}</span>
     <div class="seg" style="--n:2" role="group">
       <button type="button" ${host ? 'data-act="netmode" data-val="coop"' : 'disabled'} aria-pressed="${NET.mode === 'coop'}">협동 · 같은 팀</button>
       <button type="button" ${host ? 'data-act="netmode" data-val="versus"' : 'disabled'} aria-pressed="${NET.mode === 'versus'}">대결 · 상대 팀</button>
     </div>
     <p class="keep" id="netStatus">${NET.state || ''}</p>
     <div class="grps">
-      ${host ? grpHtml('map', '맵 설정', mapSummary(), mapSettingsHtml() + (joined ? '<p class="keep" style="margin:6px 0 0;font-size:12px">맵을 바꾸면 두 사람 모두 새 맵을 불러오고 같은 방으로 다시 연결돼요.</p>' : '')) : ''}
+      ${host ? grpHtml('map', '맵 설정', mapSummary(), mapSettingsHtml() + (joined ? '<p class="keep" style="margin:6px 0 0;font-size:12px">맵 변경 시 두 사람 모두 새 맵을 불러온 뒤 같은 방으로 자동 재연결됩니다.</p>' : '')) : ''}
       ${grpHtml('game', '게임 설정', '조작 · 감도 · 소리 · 화면', settingsHtml())}
     </div>
     <div class="lchat"><div class="log" id="lobbyLog">${chatLines(30)}</div><input id="lobbyChatIn" maxlength="100" placeholder="채팅 · Enter로 보내기" autocomplete="off"></div>
@@ -4219,14 +4219,14 @@ function netHost(code, tries = 0) {
 }
 function netJoin(code, tries = 0) {
   code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 4) { netStatus('4글자 코드를 입력해 주세요.', true); return; }
+  if (code.length !== 4) { netStatus('4글자 코드를 입력하십시오.', true); return; }
   netLeave(); NET.role = 'client'; NET.code = code;
   const attempt = NET.attempt = (NET.attempt || 0) + 1;
   // only the first failure of an attempt counts; while the host is reopening its room (map change), try again
   const fail = m => {
     if (NET.attempt !== attempt || NET.role !== 'client') return;
     NET.attempt++;
-    if (tries > 0 && m !== NET_ERR.lib) { netStatus('방장이 새 맵을 불러오는 중이에요. 다시 연결하는 중…'); setTimeout(() => { if (NET.role === 'client' && NET.code === code) netJoin(code, tries - 1); }, 1500); return; }
+    if (tries > 0 && m !== NET_ERR.lib) { netStatus('방장이 새 맵을 불러오는 중 · 재연결 중…'); setTimeout(() => { if (NET.role === 'client' && NET.code === code) netJoin(code, tries - 1); }, 1500); return; }
     netLeave(); showOnline(m);
   };
   netStatus(tries ? '방장을 기다리는 중…' : '방을 찾는 중…');
@@ -4244,7 +4244,7 @@ function netJoin(code, tries = 0) {
 function netWire(c) {
   NET.off = undefined; NET.ping = 0; NET.relay = undefined;
   c.on('open', () => {
-    if (NET.role === 'client') { netStatus('연결됐어요. 방장 정보를 받는 중…'); netSend({ t: 'hello', name: netNick() }); }
+    if (NET.role === 'client') { netStatus('연결됨 · 방장 정보 수신 중…'); netSend({ t: 'hello', name: netNick() }); }
   });
   c.on('data', m => { if (m && typeof m === 'object') netOnMessage(m); });
   c.on('close', () => { if (!c._replaced && NET.conn === c) netLost(); });
@@ -4256,16 +4256,16 @@ function netLost() {
     if (fr && fr.remote && (G.state === 'play' || G.state === 'count' || G.state === 'pause' || G.state === 'ending')) {
       fr.remote = false; fr.human = false; fr.name += ' (봇)';             // a bot takes over the friend's place
       if (fr.tag) drawNameTag(fr.tag, fr.name, fr.team);
-      feed.unshift({ html: '<span class="w">친구가 나가서 봇이 대신해요</span>', me: false, t: 6 }); renderFeed();
+      feed.unshift({ html: '<span class="w">친구 퇴장 · 봇이 대신합니다</span>', me: false, t: 6 }); renderFeed();
     }
-    NET.state = '친구와 연결이 끊어졌어요.';
+    NET.state = '친구와의 연결이 끊어졌습니다.';
     if (NET.lobby) showLobby();
   } else if (NET.role === 'client') {
     const inGame = G.state !== 'menu';
     netLeave();
     if (document.pointerLockElement) document.exitPointerLock();
     if (inGame) { clearEnding(); $('hud').hidden = true; $('touch').hidden = true; }
-    showOnline('방장과 연결이 끊어졌어요.');
+    showOnline('방장과의 연결이 끊어졌습니다.');
   }
 }
 function netSendLobby() {
@@ -4296,7 +4296,7 @@ function netOnMessage(m) {
     return;
   }
   // client
-  if (m.t === 'full') { netLeave(); showOnline('그 방은 이미 꽉 찼어요.'); }
+  if (m.t === 'full') { netLeave(); showOnline('방이 가득 찼습니다.'); }
   else if (m.t === 'lobby') {
     NET.cfg = m; NET.peerName = cleanName(m.name, '방장'); NET.mode = m.mode === 'versus' ? 'versus' : 'coop';
     // same map as the host, or reload into it and join again
@@ -4407,7 +4407,7 @@ function netApplySnap(m) {
       if (nowDead && !wasDead) {
         a.dead = true; a.hp = 0; setAim(false); cancelNadeAim(); dropPickup(a);
         const killer = G.actors.find(o => o !== a && o.kills > (o.prevKills || 0));
-        showCenter('사망', `${killer ? killer.name + '에게 당했어요 · ' : ''}${Math.ceil(r[11] || RESPAWN)}초 후 부활`);
+        showCenter('사망', `${killer ? '처치자: ' + killer.name + ' · ' : ''}${Math.ceil(r[11] || RESPAWN)}초 후 부활`);
       } else if (nowDead) showCenter('사망', `${Math.max(1, Math.ceil(r[11]))}초 후 부활`);
       return;
     }
@@ -4502,9 +4502,9 @@ function netInviteLink() {
   return `${location.origin}${location.pathname}#map=${MAP_ID}&join=${NET.code}`;
 }
 function netCopyInvite() {
-  const link = netInviteLink(), done = () => netStatus('초대 링크를 복사했어요. 메신저로 친구에게 보내 주세요.');
-  if (location.protocol !== 'http:' && location.protocol !== 'https:') { netStatus('이 화면에서는 초대 링크를 만들 수 없어요. 게임 주소를 열어서 다시 해 주세요.', true); return; }
-  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(done, () => { prompt('이 링크를 복사해서 친구에게 보내 주세요', link); });
+  const link = netInviteLink(), done = () => netStatus('초대 링크 복사 완료 · 메신저로 친구에게 전달');
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') { netStatus('이 화면에서는 초대 링크를 만들 수 없습니다. 게임 주소에서 다시 시도하십시오.', true); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(done, () => { prompt('초대 링크 (복사하여 친구에게 전달)', link); });
 }
 // opened from a link with #join=CODE (after switching to the host's map): join straight away
 function netAutoJoin() {
@@ -4574,7 +4574,7 @@ function step(dt) {
       a.respawn -= dt;
       if (a.respawn <= 0 && !live) a.respawn = 0;
       else if (a.respawn <= 0) { spawnActor(a); if (a.isMe) $('centerMsg').hidden = true; }
-      else if (a.isMe) showCenter('사망', `${me.lastHitBy && me.lastHitBy !== me ? me.lastHitBy.name + '에게 당했어요 · ' : ''}${Math.ceil(a.respawn)}초 후 부활`);
+      else if (a.isMe) showCenter('사망', `${me.lastHitBy && me.lastHitBy !== me ? '처치자: ' + me.lastHitBy.name + ' · ' : ''}${Math.ceil(a.respawn)}초 후 부활`);
     }
   }
   if (G.state === 'play') updatePlayer(dt);
@@ -4676,7 +4676,7 @@ function renderDbg() {
     <p>T 위에서 보기 <i>${DBG.top ? '켜짐' : '꺼짐'}</i> · Y 층 <i>${DBG_CUTS[DBG.cut]}</i></p>
     <p id="dbgNow"></p>
     <p>스폰 → 사이트 시간 (스폰을 나선 순간부터)</p>
-    <ol>${DBG.runs.map(r => `<li>${r}</li>`).join('') || '<li>스폰에서 출발해 A나 B에 들어가면 기록돼요</li>'}</ol>`;
+    <ol>${DBG.runs.map(r => `<li>${r}</li>`).join('') || '<li>스폰 출발 후 A·B 진입 시 기록</li>'}</ol>`;
 }
 function dbgTrack(name) {
   if (name === '공격 스폰' || name === '수비 스폰') DBG.start = { from: name, t: G.time };
@@ -4719,16 +4719,16 @@ function dbgTopRender() {
 
 // =============== boot ===============
 async function boot() {
-  if (!window.THREE) { $('card').innerHTML = `<h2>불러오지 못했어요</h2><p class="err">3D 엔진(three.js)을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</p>`; return; }
+  if (!window.THREE) { $('card').innerHTML = `<h2>불러오기 실패</h2><p class="err">3D 엔진(three.js)을 불러오지 못했습니다. 인터넷 연결 확인 후 새로고침하십시오.</p>`; return; }
   const probe = document.createElement('canvas');
   if (!(probe.getContext('webgl') || probe.getContext('experimental-webgl'))) {
-    $('card').innerHTML = `<h2>3D를 켤 수 없어요</h2><p class="err">이 기기나 브라우저에서 WebGL을 쓸 수 없어요. 다른 브라우저에서 열어 보세요.</p>`; return;
+    $('card').innerHTML = `<h2>3D 사용 불가</h2><p class="err">이 기기나 브라우저에서 WebGL을 사용할 수 없습니다. 다른 브라우저에서 실행하십시오.</p>`; return;
   }
   try { initThree(); } catch (e) {
-    $('card').innerHTML = `<h2>불러오는 중 문제가 생겼어요</h2><p class="err">${String(e && e.message || e)}</p>`; console.error(e); return;
+    $('card').innerHTML = `<h2>불러오는 중 오류 발생</h2><p class="err">${String(e && e.message || e)}</p>`; console.error(e); return;
   }
   if (touch) document.body.classList.add('ptr');
-  $('card').innerHTML = '<h2>불러오는 중…</h2><p class="keep">캐릭터와 무기 모델을 불러오고 있어요.</p>';
+  $('card').innerHTML = '<h2>불러오는 중…</h2><p class="keep">캐릭터·무기 모델 불러오는 중</p>';
   await Promise.all([loadCharacter(), loadWeapons()]);   // without the files: the built-in block soldier and weapons
   try { applyGunModels(); } catch (e) { console.error(e); }
   try { initFpArms(); } catch (e) { console.error(e); vm.arms = null; for (const m of vm.boxArms) m.visible = true; }
