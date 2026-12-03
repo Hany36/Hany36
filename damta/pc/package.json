@@ -1,0 +1,17 @@
+{
+  "name": "damta-pc",
+  "version": "0.1.0",
+  "description": "담타 PC 프로그램: 롤 매칭 자동 수락, 챔피언 자동 밴·픽",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node test/run.js",
+    "bundle": "esbuild src/main.js --bundle --platform=node --target=node22 --outfile=build/damta.js",
+    "sea": "node --experimental-sea-config sea-config.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "postject": "1.0.0-alpha.6"
+  }
+}

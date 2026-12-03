@@ -1,0 +1,5 @@
+{
+  "main": "build/damta.js",
+  "output": "build/damta.blob",
+  "disableExperimentalSEAWarning": true
+}
