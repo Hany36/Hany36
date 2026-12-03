@@ -8,6 +8,8 @@ const DEFAULT_CONFIG = {
     '챔피언 이름은 한글(아리) · 영문(Ahri) 모두 가능. 앞에 있을수록 먼저 고름.',
     'pick/ban의 DEFAULT는 포지션 목록이 다 막혔을 때와 칼바람·일반(블라인드)에서 씀.',
     '포지션: TOP, JUNGLE, MID, ADC, SUPPORT',
+    'spells: 앞이 D, 뒤가 F. 챔피언 이름 칸("아리": ["점멸", "점화"])이 있으면 그걸, 없으면 DEFAULT.',
+    'record: 챔피언 선택 화면 데이터를 damta-record 폴더에 저장(기능 개발용).',
   ],
   autoAccept: true,
   acceptDelaySec: 1,
@@ -26,6 +28,11 @@ const DEFAULT_CONFIG = {
   ban: {
     DEFAULT: ['요네', '야스오', '제드'],
   },
+  autoSpells: true,
+  spells: {
+    DEFAULT: ['점멸', '표식'],
+  },
+  record: true,
 };
 
 function baseDir() {
@@ -54,7 +61,8 @@ function loadConfig() {
   const cfg = { ...DEFAULT_CONFIG, ...user };
   cfg.pick = user.pick || DEFAULT_CONFIG.pick;
   cfg.ban = user.ban || DEFAULT_CONFIG.ban;
-  return { cfg, file, created, error };
+  cfg.spells = user.spells || DEFAULT_CONFIG.spells;
+  return { cfg, file, created, error, dir: baseDir() };
 }
 
 module.exports = { loadConfig, DEFAULT_CONFIG };

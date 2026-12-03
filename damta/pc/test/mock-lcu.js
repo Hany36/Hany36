@@ -14,6 +14,11 @@ const CHAMPIONS = [
   { id: 22, name: '애쉬', alias: 'Ashe' },
 ];
 
+const SPELLS = [
+  { id: 4, name: '점멸' }, { id: 32, name: '표식' }, { id: 14, name: '점화' },
+  { id: 7, name: '회복' }, { id: 3, name: '탈진' },
+];
+
 function createMockLcu({ key, cert, password }) {
   const state = {
     phase: 'None',
@@ -21,6 +26,7 @@ function createMockLcu({ key, cert, password }) {
     session: null,
     pickable: CHAMPIONS.filter((c) => c.id > 0).map((c) => c.id),
     bannable: CHAMPIONS.filter((c) => c.id > 0).map((c) => c.id),
+    queue: { id: 420, description: '솔로 랭크', gameMode: 'CLASSIC' },
     log: [], // 프로그램이 보낸 변경 요청 기록
   };
   const expected = 'Basic ' + Buffer.from('riot:' + password).toString('base64');
@@ -40,6 +46,14 @@ function createMockLcu({ key, cert, password }) {
 
       if (method === 'GET' && url === '/lol-game-data/assets/v1/champion-summary.json') return send(200, CHAMPIONS);
       if (method === 'GET' && url === '/lol-gameflow/v1/gameflow-phase') return send(200, state.phase);
+      if (method === 'GET' && url === '/lol-game-data/assets/v1/summoner-spells.json') return send(200, SPELLS);
+      if (method === 'GET' && url === '/lol-gameflow/v1/session') return send(200, { phase: state.phase, gameData: { queue: state.queue } });
+      if (method === 'GET' && url === '/help') return send(200, { functions: { GetLolChampSelectV1Session: 'test' } });
+      if (method === 'PATCH' && url === '/lol-champ-select/v1/session/my-selection' && state.session) {
+        const me = state.session.myTeam.find((p) => p.cellId === state.session.localPlayerCellId);
+        Object.assign(me, json);
+        return send(204);
+      }
       if (method === 'GET' && url === '/lol-matchmaking/v1/ready-check') return send(200, state.readyCheck);
       if (method === 'POST' && url === '/lol-matchmaking/v1/ready-check/accept') {
         state.readyCheck.playerResponse = 'Accepted';
@@ -81,4 +95,4 @@ function createMockLcu({ key, cert, password }) {
   return { server, state };
 }
 
-module.exports = { createMockLcu, CHAMPIONS };
+module.exports = { createMockLcu, CHAMPIONS, SPELLS };

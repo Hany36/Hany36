@@ -2,3 +2,4 @@ node_modules/
 build/
 damta-config.json
 package-lock.json
+damta-record/

@@ -78,6 +78,8 @@ async function integration() {
     autoAccept: true, acceptDelaySec: 0, autoPick: true, autoLock: true, autoBan: true,
     pick: { MID: ['아리', '애니'], DEFAULT: ['애쉬'] },
     ban: { DEFAULT: ['요네', '야스오', '제드', '없는챔피언'] },
+    spells: { DEFAULT: ['점멸', '표식'], 애니: ['점멸', 'Ignite'] },
+    record: true,
   }));
 
   const out = [];
@@ -149,7 +151,41 @@ async function integration() {
     await waitFor('두 번째 매칭 수락', () => state.readyCheck.playerResponse === 'Accepted');
     console.log('✔ 다음 판 매칭도 자동 수락');
 
-    // 7. 클라이언트 꺼짐 → 연결 끊김 표시 후 다시 연결
+    // 7. 칼바람: 밴·픽 순서 없음, 챔피언이 정해지면 주문 설정, 예비 픽으로 바꾸면 그 챔피언 주문
+    state.phase = 'InProgress';
+    await sleep(700);
+    state.session = null;
+    state.queue = { id: 450, description: '칼바람 나락', gameMode: 'ARAM' };
+    state.session = {
+      localPlayerCellId: 0, actions: [], benchEnabled: true,
+      benchChampions: [{ championId: 1, isPriority: false }],
+      myTeam: [0, 1, 2, 3, 4].map((c) => ({ cellId: c, assignedPosition: '', championId: c === 0 ? 103 : 0, spell1Id: 4, spell2Id: 7 })),
+      theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [] }, timer: { phase: 'BAN_PICK' },
+    };
+    state.phase = 'ChampSelect';
+    const before = state.log.length; // 앞 판(랭크)의 요청은 빼고 셈
+    const mySel = () => state.log.slice(before).filter((l) => l.url === '/lol-champ-select/v1/session/my-selection');
+    await waitFor('주문 설정', () => mySel().length === 1);
+    assert.deepStrictEqual(mySel()[0].body, { spell1Id: 4, spell2Id: 32 });
+    assert.ok(has(/큐: 칼바람 나락 \(450, ARAM\)/), '큐 이름 표시');
+    console.log('✔ 칼바람: 아리 → 주문 점멸 + 표식');
+    // 사용자가 직접 주문을 바꾸면 덮어쓰지 않음
+    Object.assign(state.session.myTeam[0], { spell1Id: 3, spell2Id: 4 });
+    await sleep(1200);
+    assert.strictEqual(mySel().length, 1, '직접 바꾼 주문 유지');
+    // 예비 픽에서 애니로 교체
+    state.session.myTeam[0].championId = 1;
+    await waitFor('교체 후 주문', () => mySel().length === 2);
+    assert.deepStrictEqual(mySel()[1].body, { spell1Id: 4, spell2Id: 14 });
+    console.log('✔ 예비 픽 교체(애니) → 챔피언별 주문 점멸 + 점화, 직접 바꾼 주문은 덮어쓰지 않음');
+    const recDir = path.join(dir, 'damta-record');
+    const recFile = fs.readdirSync(recDir).find((f) => f.endsWith('.jsonl'));
+    const lines = fs.readFileSync(path.join(recDir, recFile), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.ok(lines.some((l) => l.kind === 'champ-select-session' && l.data.benchEnabled), '기록에 칼바람 세션');
+    assert.ok(fs.existsSync(path.join(recDir, 'lcu-help.json')), 'API 목록 저장');
+    console.log(`✔ 기록 모드: ${lines.length}줄 + API 목록 저장`);
+
+    // 8. 클라이언트 꺼짐 → 연결 끊김 표시 후 다시 연결
     await new Promise((r) => { server.close(r); server.closeAllConnections(); });
     await waitFor('연결 끊김', () => has(/연결 끊김/));
     server.listen(port, '127.0.0.1');
