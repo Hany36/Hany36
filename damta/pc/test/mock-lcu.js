@@ -80,10 +80,22 @@ function createMockLcu({ key, cert, password }) {
         if (method === 'PATCH') {
           const taken = state.session.actions.flat().some((a) => a.completed && a.championId === json.championId);
           if (taken) return send(500, { message: 'champion unavailable' });
+          // 칼바람 카드 단계: 카드에 없는 챔피언은 못 고름
+          if (state.session.benchEnabled && state.subset && !state.subset.includes(json.championId)) return send(500, { message: 'not a card' });
           action.championId = json.championId;
-          if (json.completed) action.completed = true;
           const me = state.session.myTeam.find((p) => p.cellId === action.actorCellId);
           if (me && action.type === 'pick') me.championPickIntent = json.championId;
+          if (json.completed) {
+            action.completed = true;
+            // 12-03 실제: completed:true 한 번으로 확정, 칼바람은 안 고른 카드가 예비 픽으로 + FINALIZATION
+            if (state.session.benchEnabled) {
+              action.isInProgress = false;
+              if (me) me.championId = json.championId;
+              state.session.benchChampions = (state.subset || []).filter((id) => id !== json.championId).map((championId) => ({ championId, isPriority: false }));
+              state.session.timer = { phase: 'FINALIZATION', totalTimeInPhase: 30000 };
+              state.subset = null;
+            }
+          }
           return send(204);
         }
         if (method === 'POST' && m[2]) {
@@ -95,6 +107,18 @@ function createMockLcu({ key, cert, password }) {
           if (me && action.type === 'pick') me.championId = action.championId;
           return send(204);
         }
+      }
+      // 예비 픽 교체: 내 챔피언과 맞바꿈
+      const sw = /^\/lol-champ-select\/v1\/session\/bench\/swap\/(\d+)$/.exec(url);
+      if (sw && method === 'POST' && state.session && state.session.benchEnabled) {
+        const id = Number(sw[1]);
+        const bench = state.session.benchChampions;
+        const i = bench.findIndex((b) => b.championId === id);
+        const me = state.session.myTeam.find((p) => p.cellId === state.session.localPlayerCellId);
+        if (i < 0 || !me || !(me.championId > 0)) return send(500, { message: 'cannot swap' });
+        bench[i] = { championId: me.championId, isPriority: false };
+        me.championId = id;
+        return send(204);
       }
       return send(404, { message: 'not found: ' + url });
     });

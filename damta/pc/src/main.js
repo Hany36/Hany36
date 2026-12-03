@@ -7,8 +7,9 @@ const { loadConfig } = require('./config');
 const { decide, buildChampionIndex, resolveList, POSITION_LABEL } = require('./champselect');
 const { buildSpellIndex, spellsFor, unknownSpellNames } = require('./spells');
 const { Recorder } = require('./recorder');
+const { getCards, pickCard, swapBench, myCardAction } = require('./aram');
 
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 const RECONNECT_MS = 3000;
 const SPELL_DELAY_MS = Number(process.env.DAMTA_SPELL_DELAY_MS || 800); // 챔피언 확정 직후 기다리는 시간
 const SPELL_CHECK_MS = Number(process.env.DAMTA_SPELL_CHECK_MS || 1500); // 적용 확인까지 기다리는 시간
@@ -233,28 +234,44 @@ class Damta {
     log(`주문 설정 안 됨: ${names} (3번 시도)`);
   }
 
-  // 칼바람: 카드(정해진 몇 명 중에서 고르기)와 예비 픽을 표시만 해요. 고르기는 직접(나중엔 폰으로).
-  // 카드 주소는 클라이언트 API 목록(/help)의 subset-champion-list로 추정(12-03), 세션의 allowSubsetChampionPicks와 짝.
+  // 칼바람: 카드(정해진 몇 명 중에서 고르기)와 예비 픽을 표시해요. 고르기·교체는 pickCard / swapBench(나중엔 폰에서).
+  // 주소와 형식은 12-03 실제 클라이언트로 확인(src/aram.js 맨 위).
   async watchAram(session) {
     const { st, index, lcu } = this;
     const name = (id) => index.nameById.get(id) || String(id);
-    const mine = (session.actions || []).flat().find((a) => a.actorCellId === session.localPlayerCellId && a.type === 'pick');
-    if (mine && mine.isInProgress && !mine.completed) {
-      const r = await lcu.get('/lol-lobby-team-builder/champ-select/v1/subset-champion-list');
-      if (this.recorder) this.recorder.write('subset-champion-list', { status: r.status, data: r.data });
-      const ids = r.ok && Array.isArray(r.data) ? r.data.map((c) => (typeof c === 'number' ? c : c && (c.championId || c.id))).filter((x) => x > 0) : [];
-      const key = ids.join(',');
-      if (ids.length && key !== st.cardsKey) {
+    if (myCardAction(session)) {
+      const c = await getCards(lcu);
+      if (this.recorder) this.recorder.write('subset-champion-list', { status: c.status, data: c.ids });
+      const key = c.ids.join(',');
+      if (c.ids.length && key !== st.cardsKey) {
         st.cardsKey = key;
-        log(`카드: ${ids.map(name).join(', ')}`);
+        st.cards = c.ids;
+        log(`카드: ${c.ids.map(name).join(', ')}`);
       }
-    }
+    } else st.cards = [];
     const bench = (session.benchChampions || []).map((b) => b.championId).filter((x) => x > 0);
+    st.bench = bench;
     const bkey = bench.join(',');
     if (bkey !== st.benchKey) {
       st.benchKey = bkey;
       if (bench.length) log(`예비 픽: ${bench.map(name).join(', ')}`);
     }
+  }
+
+  // 카드 하나를 골라 확정(폰에서 부를 함수)
+  async pickCard(championId) {
+    const name = this.index.nameById.get(championId) || championId;
+    const r = await pickCard(this.lcu, this.latestSession, championId);
+    log(r.ok ? `카드 선택: ${name}` : `카드 선택 실패: ${name} (${r.reason})`);
+    return r;
+  }
+
+  // 예비 픽과 맞바꾸기(폰에서 부를 함수)
+  async swapBench(championId) {
+    const name = this.index.nameById.get(championId) || championId;
+    const r = await swapBench(this.lcu, this.latestSession, championId);
+    log(r.ok ? `예비 픽 교체: ${name}` : `예비 픽 교체 실패: ${name} (${r.reason})`);
+    return r;
   }
 
   async handleChampSelect(session) {
@@ -316,7 +333,7 @@ class Damta {
 }
 
 function freshSelectState() {
-  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0, lastSpells: null, cardsKey: '', benchKey: '' };
+  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0, lastSpells: null, cardsKey: '', benchKey: '', cards: [], bench: [] };
 }
 
 function spellName(spellIndex, id) {

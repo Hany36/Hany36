@@ -172,7 +172,7 @@ async function integration() {
       theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
       timer: { phase: 'BAN_PICK', totalTimeInPhase: 15000 },
     };
-    state.subset = [136, 56, 154]; // 카드 3장(추정 형식: 챔피언 id 목록)
+    state.subset = [136, 56, 154]; // 카드 3장(12-03 실제 형식: 챔피언 id 배열)
     state.phase = 'ChampSelect';
     await waitFor('카드 표시', () => has(/카드: 아우렐리온 솔, 녹턴, 자크/));
     await sleep(500);
@@ -225,8 +225,53 @@ async function integration() {
   }
 }
 
+// 칼바람 카드 고르기·예비 픽 교체(src/aram.js)를 가짜 클라이언트에 직접 요청해서 확인
+async function aramActions() {
+  const { Lcu } = require('../src/lcu');
+  const { getCards, pickCard, swapBench } = require('../src/aram');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'damta-aram-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
+    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem')], { stdio: 'ignore' });
+  const password = 'aram-pw';
+  const { server, state, stop } = createMockLcu({
+    key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')), password,
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const lcu = new Lcu({ port: server.address().port, password, protocol: 'https' });
+  try {
+    state.phase = 'ChampSelect';
+    state.session = {
+      localPlayerCellId: 0, benchEnabled: true, benchChampions: [], queueId: 3270, isCustomGame: true, allowSubsetChampionPicks: true,
+      actions: [[{ id: 0, actorCellId: 0, type: 'pick', championId: 0, completed: false, isInProgress: true, isAllyAction: true }]],
+      myTeam: [{ cellId: 0, championId: 0, championPickIntent: 0 }],
+      theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 }, timer: { phase: 'BAN_PICK', totalTimeInPhase: 15000 },
+    };
+    state.subset = [78, 131];
+    const c = await getCards(lcu);
+    assert.deepStrictEqual(c.ids, [78, 131], '카드 읽기');
+    assert.deepStrictEqual(await swapBench(lcu, state.session, 78), { ok: false, reason: '예비 픽에 없는 챔피언' }, '카드 단계엔 교체 안 함');
+    assert.strictEqual((await pickCard(lcu, state.session, 999)).ok, false, '카드에 없는 챔피언');
+    assert.deepStrictEqual(await pickCard(lcu, state.session, 131), { ok: true });
+    assert.strictEqual(state.session.myTeam[0].championId, 131, '카드 확정');
+    assert.deepStrictEqual(state.session.benchChampions.map((b) => b.championId), [78], '안 고른 카드는 예비 픽');
+    assert.deepStrictEqual(await pickCard(lcu, state.session, 78), { ok: false, reason: '카드를 고를 차례가 아님' }, '확정 뒤엔 카드 못 고름');
+    assert.deepStrictEqual(await swapBench(lcu, state.session, 78), { ok: true });
+    assert.strictEqual(state.session.myTeam[0].championId, 78, '교체');
+    assert.deepStrictEqual(state.session.benchChampions.map((b) => b.championId), [131], '원래 챔피언은 예비 픽으로');
+    const sent = state.log.filter((l) => l.method !== 'GET').map((l) => `${l.method} ${l.url}`);
+    assert.ok(sent.includes('PATCH /lol-champ-select/v1/session/actions/0'), '카드 고르기 요청');
+    assert.ok(sent.includes('POST /lol-champ-select/v1/session/bench/swap/78'), '교체 요청');
+    console.log('✔ 아수라장 카드 고르기(PATCH completed:true) → 안 고른 카드 예비 픽 → 예비 픽 교체');
+  } finally {
+    stop();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 (async () => {
   unitTests();
+  await aramActions();
   await integration();
   console.log('\n모든 테스트 통과');
 })().catch((e) => { console.error('\n테스트 실패:', e.message); process.exit(1); });
