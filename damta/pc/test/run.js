@@ -68,7 +68,7 @@ async function integration() {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
     '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem')], { stdio: 'ignore' });
   const password = 'test-pw-123';
-  const { server, state } = createMockLcu({
+  const { server, state, dropClients, stop } = createMockLcu({
     key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')), password,
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -95,14 +95,21 @@ async function integration() {
   const has = (re) => out.join('').match(re);
 
   try {
-    await waitFor('연결', () => has(/롤 클라이언트 연결/));
+    await waitFor('연결', () => has(/롤 클라이언트 연결.*실시간 알림/));
+    // 0. 아무 일도 없을 때는 클라이언트에 묻지 않음(웹소켓 알림만 기다림)
+    await sleep(300);
+    const g0 = state.gets;
+    await sleep(2000);
+    assert.strictEqual(state.gets, g0, '대기 중 요청 0개');
+    console.log('✔ 대기 중 요청 없음 (2초 동안 0개, 알림으로만 동작)');
     assert.ok(has(/찾을 수 없는 챔피언: 없는챔피언/), '잘못된 이름 알림');
 
     // 1. 매칭 성사 → 자동 수락
     state.phase = 'ReadyCheck';
     state.readyCheck = { state: 'InProgress', playerResponse: 'None' };
+    const t0 = Date.now();
     await waitFor('매칭 수락', () => state.readyCheck.playerResponse === 'Accepted');
-    console.log('✔ 매칭 자동 수락');
+    console.log(`✔ 매칭 자동 수락 (${Date.now() - t0}ms, 가짜 클라이언트 알림 간격 50ms 포함)`);
 
     // 2. 챔피언 선택 (나는 cell 2, 미드). 상대 cell 5가 이미 요네 밴, 아군 cell 1이 야스오 선택 예정
     const P = (id, cell, type, extra = {}) => ({ id, actorCellId: cell, type, completed: false, isInProgress: false, championId: 0, ...extra });
@@ -186,13 +193,14 @@ async function integration() {
     console.log(`✔ 기록 모드: ${lines.length}줄 + API 목록 저장`);
 
     // 8. 클라이언트 꺼짐 → 연결 끊김 표시 후 다시 연결
-    await new Promise((r) => { server.close(r); server.closeAllConnections(); });
+    await new Promise((r) => { server.close(r); server.closeAllConnections(); dropClients(); });
     await waitFor('연결 끊김', () => has(/연결 끊김/));
     server.listen(port, '127.0.0.1');
     await waitFor('다시 연결', () => (out.join('').match(/롤 클라이언트 연결/g) || []).length >= 2, 12000);
     console.log('✔ 클라이언트 재시작 후 다시 연결');
   } finally {
     child.kill();
+    stop();
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

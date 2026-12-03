@@ -35,12 +35,14 @@
 
 ## 구조
 
-- `pc/` — PC 프로그램 (Node.js, 의존성 없음). 롤 클라이언트 내부 API(LCU, `127.0.0.1`)에 연결
+- `pc/` — PC 프로그램 (Node.js, 의존성 `ws` 하나). 롤 클라이언트 내부 API(LCU, `127.0.0.1`)에 연결
+  - 롤 클라이언트 **웹소켓**으로 상태 변화(게임 흐름·매칭 성사·챔피언 선택)를 구독해서 바뀔 때만 동작. 대기 중에는 클라이언트에 요청을 보내지 않음
   - `src/lcu.js` 클라이언트 찾기(실행 중인 `LeagueClientUx.exe`의 실행 인자 → 없으면 `lockfile`)와 요청
   - `src/champselect.js` 밴·픽 판단 (순수 함수)
   - `src/spells.js` 주문 설정, `src/recorder.js` 기록 모드
-  - `src/main.js` 0.5초마다 상태 확인 후 수락·밴·픽
-  - `test/` 가짜 롤 클라이언트로 자동 테스트: `npm test`
+  - `src/events.js` 웹소켓 구독(WAMP: 구독 `[5, 이벤트]`, 수신 `[8, 이벤트, {uri, eventType, data}]`)
+  - `src/main.js` 알림을 받으면 수락·밴·픽·주문 처리, 끊기면 3초마다 다시 찾기
+  - `test/` 가짜 롤 클라이언트(https + 웹소켓 알림)로 자동 테스트: `npm test`
 - exe 빌드: Actions → `담타 PC 빌드` → Run workflow (`.github/workflows/damta.yml`, Node 단일 실행 파일)
 
 ## 주의

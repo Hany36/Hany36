@@ -1,6 +1,7 @@
 // 테스트용 가짜 롤 클라이언트(LCU). 실제 클라이언트처럼 https + Basic 인증으로 응답해요.
 'use strict';
 const https = require('https');
+const { WebSocketServer } = require('ws');
 
 const CHAMPIONS = [
   { id: -1, name: '없음', alias: 'None' },
@@ -43,6 +44,7 @@ function createMockLcu({ key, cert, password }) {
       const json = body ? JSON.parse(body) : null;
       const { method, url } = req;
       if (method !== 'GET') state.log.push({ method, url, body: json });
+      else state.gets = (state.gets || 0) + 1;
 
       if (method === 'GET' && url === '/lol-game-data/assets/v1/champion-summary.json') return send(200, CHAMPIONS);
       if (method === 'GET' && url === '/lol-gameflow/v1/gameflow-phase') return send(200, state.phase);
@@ -92,7 +94,49 @@ function createMockLcu({ key, cert, password }) {
     });
   });
 
-  return { server, state };
+  // 웹소켓: 실제 클라이언트처럼 상태가 바뀌면 구독한 쪽에 [8, 이벤트, {uri, eventType, data}]를 보내요.
+  // 테스트가 state를 직접 바꿔도 알림이 가도록 0.05초마다 이전 값과 비교해요.
+  const wss = new WebSocketServer({
+    server,
+    handleProtocols: (protocols) => (protocols.has('wamp') ? 'wamp' : false),
+    verifyClient: (info) => info.req.headers.authorization === expected,
+  });
+  const subs = new Map();
+  wss.on('connection', (ws) => {
+    subs.set(ws, new Set());
+    ws.on('message', (buf) => {
+      const msg = JSON.parse(String(buf));
+      if (msg[0] === 5) subs.get(ws).add(msg[1]);
+    });
+    ws.on('close', () => subs.delete(ws));
+  });
+  const watched = {
+    '/lol-gameflow/v1/gameflow-phase': () => state.phase,
+    '/lol-matchmaking/v1/ready-check': () => (state.phase === 'ReadyCheck' ? state.readyCheck : null),
+    '/lol-champ-select/v1/session': () => state.session,
+  };
+  const last = {};
+  state.events = 0;
+  const tick = setInterval(() => {
+    for (const [uri, get] of Object.entries(watched)) {
+      const val = get();
+      const text = JSON.stringify(val === undefined ? null : val);
+      if (last[uri] === undefined) { last[uri] = text; continue; }
+      if (last[uri] === text) continue;
+      const eventType = val == null ? 'Delete' : last[uri] === 'null' ? 'Create' : 'Update';
+      last[uri] = text;
+      const name = 'OnJsonApiEvent' + uri.replace(/\//g, '_');
+      for (const [ws, names] of subs) {
+        if (names.has(name) || names.has('OnJsonApiEvent')) {
+          ws.send(JSON.stringify([8, name, { uri, eventType, data: val }]));
+          state.events++;
+        }
+      }
+    }
+  }, 50);
+  const dropClients = () => { for (const ws of wss.clients) ws.terminate(); };
+
+  return { server, state, dropClients, stop: () => { clearInterval(tick); dropClients(); } };
 }
 
 module.exports = { createMockLcu, CHAMPIONS, SPELLS };
