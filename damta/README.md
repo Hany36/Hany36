@@ -43,6 +43,7 @@
   - `src/spells.js` 주문 설정, `src/recorder.js` 기록 모드
   - `src/events.js` 웹소켓 구독(WAMP: 구독 `[5, 이벤트]`, 수신 `[8, 이벤트, {uri, eventType, data}]`)
   - `src/main.js` 알림을 받으면 수락·밴·픽·주문 처리, 끊기면 3초마다 다시 찾기
+  - `tools/lcu.js` 롤 클라이언트에 직접 요청·실시간 알림 보기 (개발용): `node tools/lcu.js GET /lol-champ-select/v1/session`, `node tools/lcu.js watch champ-select`
   - `test/` 가짜 롤 클라이언트(https + 웹소켓 알림)로 자동 테스트: `npm test`
 - exe 빌드: Actions → `담타 PC 빌드` → Run workflow (`.github/workflows/damta.yml`, Node 단일 실행 파일)
 
