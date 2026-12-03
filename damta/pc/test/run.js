@@ -172,8 +172,10 @@ async function integration() {
       theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
       timer: { phase: 'BAN_PICK', totalTimeInPhase: 15000 },
     };
+    state.subset = [136, 56, 154]; // 카드 3장(추정 형식: 챔피언 id 목록)
     state.phase = 'ChampSelect';
-    await sleep(1200);
+    await waitFor('카드 표시', () => has(/카드: 아우렐리온 솔, 녹턴, 자크/));
+    await sleep(500);
     // 카드 선택 → 아우렐리온 솔 확정, 안 고른 카드(녹턴·자크)는 예비 픽
     state.ignoreSpellPatches = 1; // 확정 순간의 첫 요청은 무시됨
     Object.assign(state.session.actions[0][0], { championId: 136, completed: true, isInProgress: false });
@@ -187,7 +189,8 @@ async function integration() {
     await waitFor('현재 주문 표시', () => has(/현재 주문: 점멸 \+ 표식/));
     assert.ok(has(/큐: 무작위 총력전: 아수라장 \(3270, KIWI\)/), '큐 이름 표시');
     assert.strictEqual(state.log.slice(before).filter((l) => l.url.includes('/actions/')).length, 0, '칼바람에서는 자동 픽 안 함');
-    console.log('✔ 아수라장: 자동 픽 안 함, 아우렐리온 솔 확정 → 무시된 주문 요청을 다시 보내 점멸 + 표식');
+    await waitFor('예비 픽 표시', () => has(/예비 픽: 녹턴, 자크/));
+    console.log('✔ 아수라장: 카드 3장·예비 픽 표시, 자동 픽 안 함, 아우렐리온 솔 확정 → 무시된 주문 요청을 다시 보내 점멸 + 표식');
     // 사용자가 직접 주문을 바꾸면 덮어쓰지 않고 표시만
     Object.assign(state.session.myTeam[0], { spell1Id: 3, spell2Id: 4 });
     await waitFor('직접 바꾼 주문 표시', () => has(/현재 주문: 탈진 \+ 점멸/));

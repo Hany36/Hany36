@@ -1,6 +1,6 @@
 {
   "name": "damta-pc",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "담타 PC 프로그램: 롤 매칭 자동 수락, 챔피언 자동 밴·픽, 주문 설정 (롤 클라이언트 웹소켓)",
   "private": true,
   "main": "src/main.js",

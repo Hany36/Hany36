@@ -8,7 +8,7 @@ const { decide, buildChampionIndex, resolveList, POSITION_LABEL } = require('./c
 const { buildSpellIndex, spellsFor, unknownSpellNames } = require('./spells');
 const { Recorder } = require('./recorder');
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 const RECONNECT_MS = 3000;
 const SPELL_DELAY_MS = Number(process.env.DAMTA_SPELL_DELAY_MS || 800); // 챔피언 확정 직후 기다리는 시간
 const SPELL_CHECK_MS = Number(process.env.DAMTA_SPELL_CHECK_MS || 1500); // 적용 확인까지 기다리는 시간
@@ -233,6 +233,30 @@ class Damta {
     log(`주문 설정 안 됨: ${names} (3번 시도)`);
   }
 
+  // 칼바람: 카드(정해진 몇 명 중에서 고르기)와 예비 픽을 표시만 해요. 고르기는 직접(나중엔 폰으로).
+  // 카드 주소는 클라이언트 API 목록(/help)의 subset-champion-list로 추정(12-03), 세션의 allowSubsetChampionPicks와 짝.
+  async watchAram(session) {
+    const { st, index, lcu } = this;
+    const name = (id) => index.nameById.get(id) || String(id);
+    const mine = (session.actions || []).flat().find((a) => a.actorCellId === session.localPlayerCellId && a.type === 'pick');
+    if (mine && mine.isInProgress && !mine.completed) {
+      const r = await lcu.get('/lol-lobby-team-builder/champ-select/v1/subset-champion-list');
+      if (this.recorder) this.recorder.write('subset-champion-list', { status: r.status, data: r.data });
+      const ids = r.ok && Array.isArray(r.data) ? r.data.map((c) => (typeof c === 'number' ? c : c && (c.championId || c.id))).filter((x) => x > 0) : [];
+      const key = ids.join(',');
+      if (ids.length && key !== st.cardsKey) {
+        st.cardsKey = key;
+        log(`카드: ${ids.map(name).join(', ')}`);
+      }
+    }
+    const bench = (session.benchChampions || []).map((b) => b.championId).filter((x) => x > 0);
+    const bkey = bench.join(',');
+    if (bkey !== st.benchKey) {
+      st.benchKey = bkey;
+      if (bench.length) log(`예비 픽: ${bench.map(name).join(', ')}`);
+    }
+  }
+
   async handleChampSelect(session) {
     const { cfg, st, index, lcu } = this;
     if (this.recorder) {
@@ -240,8 +264,8 @@ class Damta {
       const p = await lcu.get('/lol-champ-select/v1/pickable-champion-ids');
       if (p.ok) this.recorder.write('pickable-champion-ids', p.data);
     }
-    // 칼바람(예비 픽이 있는 모드)은 자동 밴·픽을 하지 않음: 카드·예비 픽은 직접(또는 폰으로) 고름
-    if (session.benchEnabled || !(session.actions || []).length) return;
+    if (session.benchEnabled) { await this.watchAram(session); return; }
+    if (!(session.actions || []).length) return;
     // 보유·사용 가능 챔피언 목록은 2초에 한 번만 갱신
     if (Date.now() - st.listsAt > 2000) {
       st.listsAt = Date.now();
@@ -292,7 +316,7 @@ class Damta {
 }
 
 function freshSelectState() {
-  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0, lastSpells: null };
+  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0, lastSpells: null, cardsKey: '', benchKey: '' };
 }
 
 function spellName(spellIndex, id) {

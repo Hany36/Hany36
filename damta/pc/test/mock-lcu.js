@@ -70,6 +70,7 @@ function createMockLcu({ key, cert, password }) {
         return state.session ? send(200, state.session) : send(404, { message: 'no session' });
       }
       if (method === 'GET' && url === '/lol-champ-select/v1/pickable-champion-ids') return send(200, state.pickable);
+      if (method === 'GET' && url === '/lol-lobby-team-builder/champ-select/v1/subset-champion-list') return send(200, state.subset || []);
       if (method === 'GET' && url === '/lol-champ-select/v1/bannable-champion-ids') return send(200, state.bannable);
 
       const m = /^\/lol-champ-select\/v1\/session\/actions\/(\d+)(\/complete)?$/.exec(url);
