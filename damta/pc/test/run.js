@@ -158,37 +158,53 @@ async function integration() {
     await waitFor('두 번째 매칭 수락', () => state.readyCheck.playerResponse === 'Accepted');
     console.log('✔ 다음 판 매칭도 자동 수락');
 
-    // 7. 칼바람: 밴·픽 순서 없음, 챔피언이 정해지면 주문 설정, 예비 픽으로 바꾸면 그 챔피언 주문
+    // 7. 칼바람 아수라장 (12-03 실제 기록과 같은 모양): 카드 단계(BAN_PICK)에는 내 픽 순서 하나와 빈 예비 픽,
+    //    챔피언이 정해지면 FINALIZATION + 안 고른 카드가 예비 픽으로. 자동 픽은 하지 않고 주문만 설정.
     state.phase = 'InProgress';
     await sleep(700);
     state.session = null;
-    state.queue = { id: 450, description: '칼바람 나락', gameMode: 'ARAM' };
+    state.queue = { id: 3270, description: '무작위 총력전: 아수라장', gameMode: 'KIWI' };
+    const before = state.log.length; // 앞 판(랭크)의 요청은 빼고 셈
     state.session = {
-      localPlayerCellId: 0, actions: [], benchEnabled: true,
-      benchChampions: [{ championId: 1, isPriority: false }],
-      myTeam: [0, 1, 2, 3, 4].map((c) => ({ cellId: c, assignedPosition: '', championId: c === 0 ? 103 : 0, spell1Id: 4, spell2Id: 7 })),
-      theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [] }, timer: { phase: 'BAN_PICK' },
+      localPlayerCellId: 0, benchEnabled: true, benchChampions: [], queueId: 3270, isCustomGame: true,
+      actions: [[{ id: 0, actorCellId: 0, type: 'pick', championId: 0, completed: false, isInProgress: true, isAllyAction: true }]],
+      myTeam: [{ cellId: 0, assignedPosition: '', championId: 0, championPickIntent: 0, spell1Id: 4, spell2Id: 6 }],
+      theirTeam: [], bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
+      timer: { phase: 'BAN_PICK', totalTimeInPhase: 15000 },
     };
     state.phase = 'ChampSelect';
-    const before = state.log.length; // 앞 판(랭크)의 요청은 빼고 셈
-    const mySel = () => state.log.slice(before).filter((l) => l.url === '/lol-champ-select/v1/session/my-selection');
-    await waitFor('주문 설정', () => mySel().length === 1);
-    assert.deepStrictEqual(mySel()[0].body, { spell1Id: 4, spell2Id: 32 });
-    assert.ok(has(/큐: 칼바람 나락 \(450, ARAM\)/), '큐 이름 표시');
-    console.log('✔ 칼바람: 아리 → 주문 점멸 + 표식');
-    // 사용자가 직접 주문을 바꾸면 덮어쓰지 않음
-    Object.assign(state.session.myTeam[0], { spell1Id: 3, spell2Id: 4 });
     await sleep(1200);
-    assert.strictEqual(mySel().length, 1, '직접 바꾼 주문 유지');
-    // 예비 픽에서 애니로 교체
+    // 카드 선택 → 아우렐리온 솔 확정, 안 고른 카드(녹턴·자크)는 예비 픽
+    state.ignoreSpellPatches = 1; // 확정 순간의 첫 요청은 무시됨
+    Object.assign(state.session.actions[0][0], { championId: 136, completed: true, isInProgress: false });
+    state.session.myTeam[0].championId = 136;
+    state.session.benchChampions = [{ championId: 56, isPriority: false }, { championId: 154, isPriority: false }];
+    state.session.timer = { phase: 'FINALIZATION', totalTimeInPhase: 30000 };
+    const mySel = () => state.log.slice(before).filter((l) => l.url === '/lol-champ-select/v1/session/my-selection');
+    await waitFor('주문 적용', () => state.session.myTeam[0].spell2Id === 32, 10000);
+    assert.strictEqual(mySel().length, 2, '첫 요청 무시 → 한 번 더');
+    assert.ok(has(/주문 설정 요청: 점멸 \+ 표식 \(2번째\)/));
+    await waitFor('현재 주문 표시', () => has(/현재 주문: 점멸 \+ 표식/));
+    assert.ok(has(/큐: 무작위 총력전: 아수라장 \(3270, KIWI\)/), '큐 이름 표시');
+    assert.strictEqual(state.log.slice(before).filter((l) => l.url.includes('/actions/')).length, 0, '칼바람에서는 자동 픽 안 함');
+    console.log('✔ 아수라장: 자동 픽 안 함, 아우렐리온 솔 확정 → 무시된 주문 요청을 다시 보내 점멸 + 표식');
+    // 사용자가 직접 주문을 바꾸면 덮어쓰지 않고 표시만
+    Object.assign(state.session.myTeam[0], { spell1Id: 3, spell2Id: 4 });
+    await waitFor('직접 바꾼 주문 표시', () => has(/현재 주문: 탈진 \+ 점멸/));
+    await sleep(1500);
+    assert.strictEqual(mySel().length, 2, '직접 바꾼 주문 유지');
+    // 예비 픽에서 애니로 교체 → 애니 주문
     state.session.myTeam[0].championId = 1;
-    await waitFor('교체 후 주문', () => mySel().length === 2);
-    assert.deepStrictEqual(mySel()[1].body, { spell1Id: 4, spell2Id: 14 });
-    console.log('✔ 예비 픽 교체(애니) → 챔피언별 주문 점멸 + 점화, 직접 바꾼 주문은 덮어쓰지 않음');
+    state.session.benchChampions = [{ championId: 56, isPriority: false }, { championId: 136, isPriority: false }];
+    await waitFor('교체 후 주문', () => mySel().length === 3);
+    assert.deepStrictEqual(mySel()[2].body, { spell1Id: 4, spell2Id: 14 });
+    await waitFor('교체 후 주문 적용', () => has(/현재 주문: 점멸 \+ 점화/));
+    console.log('✔ 직접 바꾼 주문은 표시만 하고 유지, 예비 픽 교체(애니) → 점멸 + 점화');
     const recDir = path.join(dir, 'damta-record');
     const recFile = fs.readdirSync(recDir).find((f) => f.endsWith('.jsonl'));
     const lines = fs.readFileSync(path.join(recDir, recFile), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.ok(lines.some((l) => l.kind === 'champ-select-session' && l.data.benchEnabled), '기록에 칼바람 세션');
+    assert.ok(lines.some((l) => l.kind === 'pickable-champion-ids'), '기록에 고를 수 있는 챔피언');
     assert.ok(fs.existsSync(path.join(recDir, 'lcu-help.json')), 'API 목록 저장');
     console.log(`✔ 기록 모드: ${lines.length}줄 + API 목록 저장`);
 

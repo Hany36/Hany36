@@ -13,6 +13,9 @@ const CHAMPIONS = [
   { id: 86, name: '가렌', alias: 'Garen' },
   { id: 21, name: '미스 포츈', alias: 'MissFortune' },
   { id: 22, name: '애쉬', alias: 'Ashe' },
+  { id: 136, name: '아우렐리온 솔', alias: 'AurelionSol' },
+  { id: 56, name: '녹턴', alias: 'Nocturne' },
+  { id: 154, name: '자크', alias: 'Zac' },
 ];
 
 const SPELLS = [
@@ -52,6 +55,8 @@ function createMockLcu({ key, cert, password }) {
       if (method === 'GET' && url === '/lol-gameflow/v1/session') return send(200, { phase: state.phase, gameData: { queue: state.queue } });
       if (method === 'GET' && url === '/help') return send(200, { functions: { GetLolChampSelectV1Session: 'test' } });
       if (method === 'PATCH' && url === '/lol-champ-select/v1/session/my-selection' && state.session) {
+        // 실제 클라이언트에서 본 현상: 챔피언 확정 순간의 요청은 성공(204)으로 대답하고 무시됨
+        if (state.ignoreSpellPatches > 0) { state.ignoreSpellPatches--; return send(204); }
         const me = state.session.myTeam.find((p) => p.cellId === state.session.localPlayerCellId);
         Object.assign(me, json);
         return send(204);

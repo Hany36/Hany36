@@ -8,8 +8,10 @@ const { decide, buildChampionIndex, resolveList, POSITION_LABEL } = require('./c
 const { buildSpellIndex, spellsFor, unknownSpellNames } = require('./spells');
 const { Recorder } = require('./recorder');
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const RECONNECT_MS = 3000;
+const SPELL_DELAY_MS = Number(process.env.DAMTA_SPELL_DELAY_MS || 800); // 챔피언 확정 직후 기다리는 시간
+const SPELL_CHECK_MS = Number(process.env.DAMTA_SPELL_CHECK_MS || 1500); // 적용 확인까지 기다리는 시간
 
 const URI = {
   phase: '/lol-gameflow/v1/gameflow-phase',
@@ -154,6 +156,7 @@ class Damta {
   onSession(session) {
     if (this.recorder && session) this.recorder.write('champ-select-session', session);
     this.latestSession = session;
+    if (session) this.watchSpells(session);
     this.pump();
   }
 
@@ -183,29 +186,62 @@ class Damta {
     } catch (_) { /* 없으면 생략 */ }
   }
 
-  async applySpells(session) {
-    const { cfg, st, index, spellIndex, lcu } = this;
+  // 챔피언이 정해지거나 바뀌면 주문을 설정해요. 챔피언이 확정되는 순간에는 요청이 '성공'으로 와도
+  // 무시되는 일이 있어서(12-03 실제 기록) 잠깐 기다렸다가 보내고, 적용됐는지 확인해서 최대 3번 시도해요.
+  // 직접 바꾼 주문은 덮어쓰지 않아요.
+  watchSpells(session) {
+    const { cfg, st, index, spellIndex } = this;
     const me = (session.myTeam || []).find((p) => p.cellId === session.localPlayerCellId);
-    const champ = me && me.championId;
+    if (!me) return;
+    const champ = me.championId;
+    const pair = me.spell1Id + '/' + me.spell2Id;
+    if (st.lastSpells && st.lastSpells !== pair && spellIndex) log(`현재 주문: ${spellName(spellIndex, me.spell1Id)} + ${spellName(spellIndex, me.spell2Id)}`);
+    st.lastSpells = pair;
     if (!(champ > 0)) return;
     if (champ !== st.myChamp) {
       st.myChamp = champ;
       log(`내 챔피언: ${index.nameById.get(champ) || champ}`);
     }
-    // 챔피언마다 한 번만 적용(직접 바꾼 주문을 덮어쓰지 않게)
     if (!cfg.autoSpells || !spellIndex || st.spellsFor === champ) return;
     st.spellsFor = champ;
     const want = spellsFor(champ, cfg, index, spellIndex);
     if (!want || (me.spell1Id === want.spell1Id && me.spell2Id === want.spell2Id)) return;
-    const r = await lcu.patch('/lol-champ-select/v1/session/my-selection', want);
-    const names = `${spellIndex.nameById.get(want.spell1Id) || want.spell1Id} + ${spellIndex.nameById.get(want.spell2Id) || want.spell2Id}`;
-    log(r.ok ? `주문: ${names}` : `주문 설정 실패: ${names} (HTTP ${r.status})`);
+    this.setSpells(champ, want, pair, this.st).catch(() => {});
+  }
+
+  async setSpells(champ, want, before, st) {
+    const names = `${spellName(this.spellIndex, want.spell1Id)} + ${spellName(this.spellIndex, want.spell2Id)}`;
+    const current = () => {
+      const s = this.latestSession;
+      const me = s && (s.myTeam || []).find((p) => p.cellId === s.localPlayerCellId);
+      return me ? { champ: me.championId, pair: me.spell1Id + '/' + me.spell2Id } : null;
+    };
+    const target = want.spell1Id + '/' + want.spell2Id;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await sleep(attempt === 1 ? SPELL_DELAY_MS : 1000);
+      // 그사이 판이 끝났거나, 챔피언이 바뀌었거나, 직접 주문을 바꿨으면 중단
+      let cur = current();
+      if (st !== this.st || !this.lcu || !cur || cur.champ !== champ) return;
+      if (cur.pair === target) return;
+      if (cur.pair !== before) return;
+      const r = await this.lcu.patch('/lol-champ-select/v1/session/my-selection', want);
+      log(r.ok ? `주문 설정 요청: ${names}${attempt > 1 ? ` (${attempt}번째)` : ''}` : `주문 설정 실패: ${names} (HTTP ${r.status})`);
+      await sleep(SPELL_CHECK_MS);
+      cur = current();
+      if (st !== this.st || !cur || cur.champ !== champ || cur.pair !== before) return; // 적용됐거나 상황이 바뀜
+    }
+    log(`주문 설정 안 됨: ${names} (3번 시도)`);
   }
 
   async handleChampSelect(session) {
     const { cfg, st, index, lcu } = this;
-    await this.applySpells(session);
-    if (!(session.actions || []).length) return; // 칼바람 등 밴·픽 순서가 없는 모드
+    if (this.recorder) {
+      // 칼바람 카드 단계에서 '고를 수 있는 챔피언'이 카드인지 확인하려고 기록
+      const p = await lcu.get('/lol-champ-select/v1/pickable-champion-ids');
+      if (p.ok) this.recorder.write('pickable-champion-ids', p.data);
+    }
+    // 칼바람(예비 픽이 있는 모드)은 자동 밴·픽을 하지 않음: 카드·예비 픽은 직접(또는 폰으로) 고름
+    if (session.benchEnabled || !(session.actions || []).length) return;
     // 보유·사용 가능 챔피언 목록은 2초에 한 번만 갱신
     if (Date.now() - st.listsAt > 2000) {
       st.listsAt = Date.now();
@@ -256,7 +292,11 @@ class Damta {
 }
 
 function freshSelectState() {
-  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0 };
+  return { failed: new Set(), hovered: new Set(), done: new Set(), pickable: null, bannable: null, listsAt: 0, spellsFor: 0, myChamp: 0, lastSpells: null };
+}
+
+function spellName(spellIndex, id) {
+  return (spellIndex && spellIndex.nameById.get(id)) || String(id);
 }
 
 function reportUnknownNames(cfg, index, spellIndex) {
