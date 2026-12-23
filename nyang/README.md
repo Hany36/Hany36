@@ -35,6 +35,8 @@
 - [ ] 고양이와 전송 합치기
 - [ ] PC 바탕화면 앱
 
+이어서 작업할 때는 [HANDOFF.md](HANDOFF.md)를 보세요.
+
 ## 만든 도구
 
 기획과 디자인 방향은 Hany36이 정했고, 코드는 Claude Code와 함께 만들었습니다. 고양이의 원본 그림은 Gemini, 첫 3D 모델은 Tripo로 생성한 뒤 Blender와 코드로 고쳤습니다. 저장소의 MIT 라이선스는 코드에만 적용되고, 생성된 그림과 모델(`cat/src/m.npz`, `d.json`, `tex_fix.png`, `cat/index.html`에 포함된 모델, 아이콘)에는 각 서비스의 약관이 적용됩니다.
