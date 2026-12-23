@@ -25,7 +25,9 @@
 - 사진은 휴대폰에서 AES-GCM으로 암호화한 뒤 보냅니다. 열쇠는 PC가 띄운 QR 코드로만 전달되어 서버는 내용을 볼 수 없습니다.
 - PC가 받으면 서버에서 바로 지웁니다.
 
-실행: `transfer`에서 `npm install`, `npm run build`, `npm run dev`를 한 뒤 `http://localhost:8787/pc`를 엽니다.
+간단히 켜기(Windows): `transfer`에서 `npm install`을 한 번 하고 [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest)를 다운로드 폴더에 둔 뒤, `start.bat`을 더블클릭합니다. 브라우저에 뜬 QR을 폰으로 찍고 사진을 고르면 됩니다.
+
+개발용 실행: `transfer`에서 `npm install`, `npm run build`, `npm run dev`를 한 뒤 `http://localhost:8787/pc`를 엽니다.
 
 ## 진행 상황
 

@@ -1,10 +1,13 @@
 import { open, seal, unb64, b64, newId, db } from "./box.js";
 const $ = i => document.getElementById(i), show = (id, msg) => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; if (msg) $(id).querySelector("p").textContent = msg; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let deferred = null, busy = false, cat = false;
+// A temporary address changes every time, so installing there is pointless: open by QR and pick photos on the page.
+const temp = /\.trycloudflare\.com$/.test(location.hostname);
+if (temp) { document.querySelector('link[rel="manifest"]')?.remove(); $("ready").querySelector("p").textContent = "아래 버튼으로 보낼 사진을 골라 주세요."; $("pick").parentElement.firstChild.textContent = "사진 고르기"; }
+let deferred = null, busy = false, again = false, cat = false;
 // The 3D cat is decoration: sending never waits for it, and the flat picture stays if it cannot load.
 const catReady = import("/cat.js").then(() => { cat = true; $("flat").hidden = true; }).catch(e => console.warn("cat", e));
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("add").hidden = false; });
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); if (temp) return; deferred = e; $("add").hidden = false; });
 addEventListener("appinstalled", () => { $("add").hidden = true; show("ready", "설치됐어요! 이제 갤러리에서 사진을 고르고 공유 → 냥배달을 누르세요."); });
 $("add").onclick = async () => { await deferred?.prompt(); deferred = null; $("add").hidden = true; };
 $("retry").onclick = () => send();
@@ -14,7 +17,7 @@ async function card(it, n) {
   try { return { img: await createImageBitmap(it.blob, { resizeWidth: 520, resizeQuality: "medium" }), n }; } catch { return { text: it.name || "사진", n }; }
 }
 async function send() {
-  if (busy) return; busy = true;
+  if (busy) { again = true; return; } busy = true;
   let over = false;
   try {
     const raw = await db("readonly", t => t.objectStore("kv").get("key"));
@@ -42,14 +45,15 @@ async function send() {
     if (await Promise.race([playing, wait(10000)])) { fx.release(); await Promise.race([knocked, wait(8000)]); }
     show("done", total > 1 ? `${total}개를 PC로 떨어뜨렸어요!` : "PC로 떨어뜨렸어요!");
   } catch (e) { if (cat) fx.cancel(); show("fail", navigator.onLine ? (e.message || "보내지 못했어요.") : "인터넷이 끊겼어요. 보낼 것은 폰에 남아 있어요."); }
-  finally { over = true; busy = false; }
+  finally { over = true; busy = false; if (again) { again = false; send(); } }
 }
 (async () => {
-  if ("serviceWorker" in navigator) await navigator.serviceWorker.register("/sw.js");
+  // Only the share menu needs this, so its failure must not stop anything else.
+  if (!temp && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(e => console.warn("sw", e));
   const h = location.hash.slice(1);
   if (/^[\w-]{43}$/.test(h)) { await db("readwrite", t => t.objectStore("kv").put(unb64(h), "key")); history.replaceState(0, "", "/"); }
   const e = new URLSearchParams(location.search).get("e"); if (location.search) history.replaceState(0, "", "/");
-  if (/SamsungBrowser/i.test(navigator.userAgent)) {
+  if (!temp && /SamsungBrowser/i.test(navigator.userAgent)) {
     // The key travels in the fragment, so it reaches Chrome without touching the server.
     const raw = await db("readonly", t => t.objectStore("kv").get("key"));
     $("go").onclick = () => { location.href = `intent://${location.host}/${raw ? "#" + b64(raw) : ""}#Intent;scheme=https;package=com.android.chrome;end`; };

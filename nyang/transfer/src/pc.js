@@ -5,6 +5,7 @@ let k = localStorage.getItem("key"); if (!k) { k = b64(crypto.getRandomValues(ne
 const host = new URLSearchParams(location.hash.slice(1)).get("host") || location.origin, local = /^(localhost|127\.)/.test(new URL(host).hostname);
 $("warn").hidden = !local; $("qr").hidden = local;
 if (!local) QR.toCanvas($("qr"), `${host}/#${k}`, { width: 220, margin: 2, color: { dark: "#1b2243", light: "#fffaf2" } });
+if (/\.trycloudflare\.com$/.test(new URL(host).hostname)) $("how").innerHTML = "<li>폰 카메라로 QR을 찍어요</li><li>사진 고르기를 눌러 보낼 사진을 골라요</li>";
 const { room, key } = await open(unb64(k)), seen = new Set();
 // Received items stay in this browser until they are erased here, so a reload loses nothing.
 const store = (mode, fn) => new Promise((ok, no) => {
