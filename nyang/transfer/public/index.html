@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>냥배달</title><meta name="theme-color" content="#1b2243"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
+<style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#39446f,#1b2243 60%,#12172f);color:#f6ead9;font:17px/1.6 "Pretendard","Noto Sans KR",sans-serif;text-align:center;padding:24px}
+main{width:min(360px,100%)}#cat{width:190px;height:190px;border-radius:50%;box-shadow:0 18px 40px #0a0e2480}h1{font-size:24px;margin:20px 0 4px}p{margin:0 0 20px;color:#d9cfc6}button,label.b{display:block;width:100%;border:0;border-radius:18px;padding:15px;margin-top:10px;background:#f3b27a;color:#2a1d18;font:inherit;font-weight:700;cursor:pointer}label.b{background:#2f3a68;color:#f6ead9}input{position:absolute;opacity:0;width:1px;height:1px}
+#shot{display:block;width:132px;height:132px;object-fit:cover;border:7px solid #fffaf2;border-bottom-width:22px;border-radius:6px;margin:-30px auto 0;position:relative;animation:t .7s ease-in-out infinite alternate}@keyframes t{to{transform:translateY(-6px) rotate(3deg)}}body:has(#done:not([hidden])) #shot{animation:d .7s cubic-bezier(.6,-.3,.9,.6) forwards}@keyframes d{to{transform:translateY(70vh) rotate(24deg);opacity:0}}@media(prefers-reduced-motion:reduce){#shot{animation:none!important}}</style>
+<main><img id="cat" src="/icon-512.png" alt="랙돌 고양이"><img id="shot" alt="" hidden>
+<section id="pair" hidden><h1>PC와 연결해 주세요</h1><p>PC 화면의 QR 코드를 폰 카메라로 찍으면 연결돼요.</p></section>
+<section id="ready" hidden><h1>준비됐어요</h1><p>갤러리에서 사진을 고르고 공유 → 냥배달을 누르세요.</p></section>
+<section id="going" hidden><h1>톡, 톡…</h1><p></p></section>
+<section id="done" hidden><h1>슉~!</h1><p></p></section>
+<section id="fail" hidden><h1>앗, 못 보냈어요</h1><p></p><button id="retry">다시 보내기</button></section>
+<button id="add" hidden>홈 화면에 설치하기</button><label class="b">사진 직접 고르기<input id="pick" type="file" accept="image/*" multiple></label></main><script type="module" src="/phone.js"></script></html>

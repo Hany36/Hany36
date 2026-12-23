@@ -1,0 +1,1 @@
+{"name":"nyang-delivery-test","private":true,"type":"module","scripts":{"build":"esbuild src/pc.js src/phone.js --bundle --minify --format=esm --outdir=public --charset=utf8","dev":"wrangler dev --ip 127.0.0.1 --port 8787"},"devDependencies":{"esbuild":"^0.28.2","qrcode":"^1.5.4","wrangler":"^4.177.0"}}
