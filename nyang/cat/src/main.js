@@ -1,6 +1,8 @@
 import * as T from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
-const D=JSON.parse(document.getElementById("d").textContent), $=i=>document.getElementById(i);
+// one source, two hosts: the demo page carries its data inline, the transfer app (APP) fetches it and has no controls
+const APP=!document.getElementById("d"),none=document.createElement("i"),$=i=>document.getElementById(i)||none;
+const D=APP?await(await fetch("/cat.json")).json():JSON.parse($("d").textContent);
 // phones widen innerWidth when anything overflows, so measure the page itself
 const vw=()=>document.body.clientWidth, vh=()=>document.body.clientHeight;
 const bin=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
@@ -143,11 +145,17 @@ function solve(L){const i=L.i;child(i,L.par);if(L.sh)Jc[i].addScaledVector(Fd,L.
  Q[i].copy(Q[L.par]).multiply(R).multiply(rq(Ld,-wr(A1-L.aa)));Q[i+1].copy(Q[L.par]).multiply(R).multiply(rq(Ld,-wr(A2-L.ab)));
  child(i+1,i);child(i+2,i+1);Q[i+2].copy(rot(L.pp,L.py));setB(i);setB(i+1);setB(i+2)}
 // ---------- prop: the photo ----------
-const pc=document.createElement("canvas");pc.width=300;pc.height=360;{const c=pc.getContext("2d");c.fillStyle="#fffaf2";c.fillRect(0,0,300,360);const g=c.createLinearGradient(0,20,0,280);g.addColorStop(0,"#5a6fc0");g.addColorStop(.55,"#f0a487");g.addColorStop(1,"#ffd9a0");c.fillStyle=g;c.fillRect(20,20,260,260);c.fillStyle="#fff2cf";c.beginPath();c.arc(190,150,30,0,7);c.fill();c.fillStyle="#3d4a86";c.beginPath();c.moveTo(20,280);c.lineTo(20,210);c.lineTo(95,140);c.lineTo(165,215);c.lineTo(215,180);c.lineTo(280,235);c.lineTo(280,280);c.fill()}
+const pc=document.createElement("canvas");pc.width=300;pc.height=360;const c2=pc.getContext("2d");{const c=c2;c.fillStyle="#fffaf2";c.fillRect(0,0,300,360);const g=c.createLinearGradient(0,20,0,280);g.addColorStop(0,"#5a6fc0");g.addColorStop(.55,"#f0a487");g.addColorStop(1,"#ffd9a0");c.fillStyle=g;c.fillRect(20,20,260,260);c.fillStyle="#fff2cf";c.beginPath();c.arc(190,150,30,0,7);c.fill();c.fillStyle="#3d4a86";c.beginPath();c.moveTo(20,280);c.lineTo(20,210);c.lineTo(95,140);c.lineTo(165,215);c.lineTo(215,180);c.lineTo(280,235);c.lineTo(280,280);c.fill()}
 const ptx=new T.CanvasTexture(pc);ptx.colorSpace=T.SRGBColorSpace;const card=new T.Mesh(new T.BoxGeometry(.20,.008,.24),[0,1,2,3,4,5].map(i=>new T.MeshBasicMaterial(i==2||i==3?{map:ptx}:{color:0xe9dfd0})));card.visible=false;S.add(card);
 const cp=V3(0,0,0),cv_=V3(0,0,0),cr=V3(0,0,0),cw=V3(0,0,0);const PG=[];for(let g=0;g<G;g++)for(let k=0;k<4;k++)if(gbi[g*4+k]==5&&gbw[g*4+k]>.6)PG.push(g);
 const HW=.10*Math.cos(.42)+.004,toe=()=>{let m=-9;for(const g of PG)m=Math.max(m,gc[g*3]*Fd.x+gc[g*3+1]*Fd.y);return m+.014};
-let push=0,cardOn=0,cardFree=false,cardDone=false;
+let push=0,cardOn=0,cardFree=false,cardDone=false,hold=false,onHit=null;
+// put what is really being sent on the card: a picture or a line of text, plus how many there are
+function face({img,text,n=1}){const c=c2;if(img||text){c.fillStyle="#fffaf2";c.fillRect(0,0,300,360)}
+ if(img){const s=Math.min(img.width,img.height);c.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,20,20,260,260)}
+ else if(text){c.fillStyle="#2f3a68";c.fillRect(20,20,260,260);c.fillStyle="#f6ead9";c.font="24px sans-serif";c.textBaseline="top";let y=36,l="";for(const ch of text.replace(/\s+/g," ").slice(0,160)){if(c.measureText(l+ch).width>228){c.fillText(l,36,y);l="";y+=34;if(y>240)break}l+=ch}if(y<=240)c.fillText(l,36,y)}
+ if(n>1){c.fillStyle="#f3b27a";c.beginPath();c.arc(248,312,36,0,7);c.fill();c.fillStyle="#2a1d18";c.font="bold 30px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(n,248,314);c.textAlign="start"}
+ ptx.needsUpdate=true}
 // ---------- interaction ----------
 const ray=new T.Raycaster(),mouse=new T.Vector2(),floor=new T.Plane(Zd,.385),X_=V3(0,0,0);
 let hit=null,last=null,stroke=V3(0,0,0),pend=false,down=false,pet=0,dn=null;const el=ren.domElement;
@@ -163,11 +171,14 @@ let bounceV=0,bz=0,sq=0,sqv=0,wind=0,windOn=false,roam=false,goal=null,head_=0,p
 const fwd0=Math.atan2(Fd.y,Fd.x),S01=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},seg=(t,a,b)=>S01((t-a)/(b-a)),bell=(t,a,b)=>t<a||t>b?0:Math.sin(Math.PI*(t-a)/(b-a));
 const Z={pitch:0,yaw:0,hy:0,hp:0,hr:0,low:0,back:0},Y={...Z};// current, target
 window.fx={hop(){if(hopT<0&&bz<=0&&!act)hopT=0},wind(){windOn=!windOn;$("wind").classList.toggle("on",windOn)},
- walk(){roam=!roam;goal=null;$("walk").classList.toggle("on",roam)},punch(){if(act)return;goal=null;roam=false;$("walk").classList.remove("on");act="turn";at_=0;cardFree=cardDone=false;cardOn=0}};
-for(const k of["punch","walk","hop","wind"])$(k).onclick=()=>{$("tip").style.opacity=0;fx[k]()};
+ walk(){roam=!roam;goal=null;$("walk").classList.toggle("on",roam)},punch(){if(act)return;goal=null;roam=false;$("walk").classList.remove("on");act="turn";at_=0;cardFree=cardDone=false;cardOn=0},
+ // keep tapping until release(), then knock the card off; hit() runs at the moment it leaves
+ send(what,hit){face(what);hold=true;onHit=hit;if(act=="punch"){at_=0;cardFree=cardDone=false;cardOn=0}else fx.punch()},release(){hold=false},
+ cancel(){hold=false;onHit=null;if(act=="turn")act=null;else if(act=="punch"&&!cardFree){cardDone=true;at_=3.5}}};
+if(!APP){for(const k of["punch","walk","hop","wind"])$(k).onclick=()=>{$("tip").style.opacity=0;fx[k]()};
 $("old").onclick=()=>{const o=fur.visible;fur.visible=!o;skin.material.uniforms.uOld.value=o?1:0;$("old").classList.toggle("on",o)};
 $("len").oninput=e=>U.uLen.value=+e.target.value;$("soft").oninput=e=>U.uSoft.value=+e.target.value;$("den").oninput=e=>sg.instanceCount=MAX*e.target.value|0;
-sg.instanceCount=MAX;for(const k of['len','soft','den'])$(k).dispatchEvent(new Event('input'));
+sg.instanceCount=MAX;for(const k of['len','soft','den'])$(k).dispatchEvent(new Event('input'))}else{U.uLen.value=1.5;U.uSoft.value=.9;sg.instanceCount=MAX}
 // centre the cat in the free space between the tip and the button panel, and zoom out if that space is short
 const fit=()=>{const W=vw(),H=vh(),top=$("tip").getBoundingClientRect().bottom,bot=$("ui").getBoundingClientRect().top,free=Math.max(80,bot-top);
  ren.setSize(W,H);cam.aspect=W/H;const f=cam.aspect<1?28/Math.max(.55,cam.aspect):28,t=Math.tan(f*Math.PI/360);
@@ -187,7 +198,7 @@ function pose(dt){
  Y.hy=-.72*wk+turn*.35*wk+(1-wk)*(-.10+.05*sway);Y.hp=.06*wk+.02*Math.sin(time*1.1);Y.hr=pet*.16+.02*sway;Y.hp+=pet*.10;Y.yaw=turn*.16*wk;Y.low=.010*wk;let fast=7;
  // punch choreography
  const R=LEG[0];let pw=0,pz=0,pf=0,ps=0,tilt=0;R.sh=0;
- if(act=="punch"){at_+=dt;const t=at_,on=seg(t,.25,.6)*(1-seg(t,4.0,4.6));
+ if(act=="punch"){at_+=dt;if(hold&&at_>2&&at_<2.2)at_-=TAP2-TAP1;const t=at_,on=seg(t,.25,.6)*(1-seg(t,4.0,4.6));
   Y.hy=(-.42)*on+Y.hy*(1-on);Y.hp=.03;Y.pitch=-.10*on;Y.back=.012*on;Y.hr=.17*bell(t,.35,.95)-.2*bell(t,2.05,2.75);
   const tap=bell(t,TAP1-.16,TAP1+.18)+bell(t,TAP2-.16,TAP2+.18),lift=seg(t,.55,.8)*(1-seg(t,3.35,3.75)),wind_=seg(t,2.15,2.62)*(1-seg(t,2.92,2.99)),smack=seg(t,2.94,HITT)*(1-seg(t,3.22,3.5));
   Y.pitch-=.07*wind_;Y.low+=.022*on;Y.pitch+=.14*smack;Y.back+=.035*wind_-.055*smack;Y.low+=.018*wind_;Y.hp+=.38*seg(t,3.05,3.3)*(1-seg(t,4.0,4.5));Y.hr+=.10*Math.sin(t*26)*.25*wind_;if(t>2.9&&t<3.5)fast=20;
@@ -219,7 +230,7 @@ function pose(dt){
  // photo
  card.visible=act=="punch"&&!cardDone;if(card.visible){if(!cardFree){cardOn=seg(at_,0,.35);cp.copy(Jr[5]).addScaledVector(Fd,CF).addScaledVector(Ld,.0);const need=toe()-(cp.dot(Fd)-HW);push=Math.max(need,push*Math.exp(-dt*7),0);cp.addScaledVector(Fd,push);cp.z=CZ+.012*Math.sin(time*2.1)+(1-cardOn)*.25;cat.localToWorld(cp);cp.z-=bz;
    const tp=bell(at_,TAP1,TAP1+.5)*Math.sin((at_-TAP1)*22)+bell(at_,TAP2,TAP2+.5)*Math.sin((at_-TAP2)*22)*1.4;bump=tp*.16;cr.set(bump,bump*.5,0);cv_.set(0,0,0);
-   if(at_>HITT-.02){cardFree=true;tmp.copy(Fd).applyQuaternion(cat.quaternion);cv_.copy(tmp).multiplyScalar(.95);cv_.z=.35;cw.set(5.5,2.5,3)}}
+   if(at_>HITT-.02){cardFree=true;onHit?.();onHit=null;tmp.copy(Fd).applyQuaternion(cat.quaternion);cv_.copy(tmp).multiplyScalar(.95);cv_.z=.35;cw.set(5.5,2.5,3)}}
   else{cv_.z-=7.5*dt;cp.addScaledVector(cv_,dt);tmp.copy(cp);cat.worldToLocal(tmp);if(tmp.z>-.34){const need=toe()-(tmp.dot(Fd)-.112);if(need>0)cp.addScaledVector(paw.copy(Fd).applyQuaternion(cat.quaternion),need)}cr.addScaledVector(cw,dt);cardOn=Math.min(1,(cp.z+1.25)*3);if(cardOn<=0)cardDone=true}
   card.position.copy(cp);card.scale.setScalar(Math.max(.001,cardOn));card.rotation.set(cr.x,cr.y,head_+fwd0+Math.PI-.42+cr.z,"ZXY")}
  const sc=1+bz*.5;shadow.position.set(px_+.0,py_,-.388);shadow.rotation.z=head_+fwd0+.12;shadow.scale.setScalar(sc);shadow.material.opacity=1-Math.min(.7,bz*2.2);
