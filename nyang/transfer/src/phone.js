@@ -18,7 +18,7 @@ async function card(it, n) {
 }
 async function send() {
   if (busy) { again = true; return; } busy = true;
-  let over = false;
+  let over = false, cue = () => {};
   try {
     const raw = await db("readonly", t => t.objectStore("kv").get("key"));
     if (!raw) return show("pair");
@@ -28,7 +28,10 @@ async function send() {
     show("going", total > 1 ? `1 / ${total}개 보내는 중…` : "보내는 중…");
     const first = await db("readonly", t => t.objectStore("out").get(keys[0]));
     if (first.kind === "file") { $("shot").src = URL.createObjectURL(first.blob); $("shot").hidden = false; } else $("shot").hidden = true;
-    let hit; const knocked = new Promise(r => hit = r);
+    // The PC gets the pictures early but shows them on this cue, sent the moment the paw hits.
+    const cueId = newId(), sealed = await seal(key, { kind: "cue", cue: cueId }, new ArrayBuffer(0)); let sent = 0, cued = false;
+    cue = () => { if (sent && !cued) { cued = true; fetch(`/api/${room}/${newId()}`, { method: "PUT", body: sealed, keepalive: true }).catch(() => {}); } };
+    let hit; const knocked = new Promise(r => hit = () => { cue(); r(); });
     const face = card(first, total), playing = catReady.then(async () => { const f = await face; if (cat && !over) { fx.send(f, hit); return true; } });
     let n = 0;
     for (const k of keys) {
@@ -36,16 +39,16 @@ async function send() {
       const it = await db("readonly", t => t.objectStore("out").get(k));
       const blob = it.kind === "file" ? it.blob : new Blob([it.text]);
       if (blob.size > 38 * 1024 * 1024) { await db("readwrite", t => t.objectStore("out").delete(k)); throw new Error("38MB보다 큰 파일은 아직 못 보내요."); }
-      const r = await fetch(`/api/${room}/${newId()}`, { method: "PUT", body: await seal(key, { kind: it.kind, name: it.name || "", type: it.type || "", at: Date.now() }, await blob.arrayBuffer()) });
+      const r = await fetch(`/api/${room}/${newId()}`, { method: "PUT", body: await seal(key, { kind: it.kind, name: it.name || "", type: it.type || "", at: Date.now(), cue: cueId }, await blob.arrayBuffer()) });
       if (!r.ok) throw new Error("서버가 받지 못했어요. (" + r.status + ")");
-      await db("readwrite", t => t.objectStore("out").delete(k));
+      await db("readwrite", t => t.objectStore("out").delete(k)); sent++;
     }
     // Everything is on its way. Give the cat a moment to turn up, then let it finish the job.
     if (!cat) show("going", "다 보냈어요. 고양이가 오는 중…");
     if (await Promise.race([playing, wait(10000)])) { fx.release(); await Promise.race([knocked, wait(8000)]); }
     show("done", total > 1 ? `${total}개를 PC로 떨어뜨렸어요!` : "PC로 떨어뜨렸어요!");
   } catch (e) { if (cat) fx.cancel(); show("fail", navigator.onLine ? (e.message || "보내지 못했어요.") : "인터넷이 끊겼어요. 보낼 것은 폰에 남아 있어요."); }
-  finally { over = true; busy = false; if (again) { again = false; send(); } }
+  finally { cue(); over = true; busy = false; if (again) { again = false; send(); } }
 }
 (async () => {
   // Only the share menu needs this, so its failure must not stop anything else.

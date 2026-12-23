@@ -33,6 +33,13 @@ function drop({ id, head, body }, fresh) {
   el.append(del); if (!fresh) el.style.animation = "none";
   el.style.setProperty("--r", (x / 6).toFixed(1) + "deg"); $("list").prepend(el); count();
 }
+// Pictures wait here until the cat on the phone hits them. If no cue comes (phone closed), they drop by themselves.
+const waiting = new Map(), cues = new Set(), HOLD = 15000;
+function land(cue) { const w = waiting.get(cue); if (!w) return; clearTimeout(w.timer); waiting.delete(cue); w.items.forEach((it, i) => setTimeout(drop, i * 160, it, true)); }
+function arrive(it) {
+  const c = it.head.cue; if (!c || cues.has(c)) return drop(it, true);
+  const w = waiting.get(c) || { items: [] }; waiting.set(c, w); w.items.push(it); clearTimeout(w.timer); w.timer = setTimeout(land, HOLD, c);
+}
 async function poll() {
   try {
     const items = await (await fetch(`/api/${room}`)).json();
@@ -42,13 +49,14 @@ async function poll() {
       const r = await fetch(`/api/${room}/${id}`); if (!r.ok) continue;
       let got; try { got = await unseal(key, await r.arrayBuffer()); } catch { seen.add(id); continue; }
       seen.add(id);
+      if (got.head.kind === "cue") { cues.add(got.head.cue); land(got.head.cue); await fetch(`/api/${room}/${id}`, { method: "DELETE" }); continue; }
       // Keep our copy first, erase the server's second. If saving fails the server copy stays.
       try { await store("readwrite", s => s.put({ id, at: Date.now(), ...got })); } catch { drop({ id, ...got }, true); $("st").textContent = "PC에 보관하지 못했어요. 바로 저장해 주세요"; continue; }
-      drop({ id, ...got }, true); await fetch(`/api/${room}/${id}`, { method: "DELETE" });
+      arrive({ id, ...got }); await fetch(`/api/${room}/${id}`, { method: "DELETE" });
     }
-    $("st").textContent = "기다리는 중";
+    $("st").textContent = waiting.size ? "톡, 톡… 곧 떨어져요" : "기다리는 중";
   } catch { $("st").textContent = "연결이 끊겼어요. 다시 시도하고 있어요"; }
-  setTimeout(poll, 1500);
+  setTimeout(poll, waiting.size ? 200 : 1500);
 }
 for (const it of (await store("readonly", s => s.getAll())).sort((a, b) => a.at - b.at)) drop(it, false);
 poll();
