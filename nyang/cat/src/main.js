@@ -1,6 +1,8 @@
 import * as T from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 const D=JSON.parse(document.getElementById("d").textContent), $=i=>document.getElementById(i);
+// phones widen innerWidth when anything overflows, so measure the page itself
+const vw=()=>document.body.clientWidth, vh=()=>document.body.clientHeight;
 const bin=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 const n=D.n,P=Float32Array.from(new Int16Array(bin(D.p)),x=>x/30000),P0=Float32Array.from(new Int16Array(bin(D.p0)),x=>x/30000),
  Nn=Float32Array.from(new Int8Array(bin(D.nn)),x=>x/127),F=Float32Array.from(new Int8Array(bin(D.f)),x=>x/127),
@@ -64,7 +66,7 @@ const gaze=new T.Vector2(),gz=new T.Vector2(),eyes=D.eyes.map(([c,a])=>{const ax
  c+=k*vec3(.10,.22,.32)*pow(max(0.,1.-V.z),2.5);gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}));e.frustumCulled=false;cat.add(e);return e});
-addEventListener("pointermove",e=>gaze.set(Math.max(-1,Math.min(1,(e.clientX/innerWidth-.4)*1.6)),Math.max(-1,Math.min(1,(.42-e.clientY/innerHeight)*1.6))));
+addEventListener("pointermove",e=>gaze.set(Math.max(-1,Math.min(1,(e.clientX/vw()-.4)*1.6)),Math.max(-1,Math.min(1,(.42-e.clientY/vh())*1.6))));
 document.addEventListener("pointerleave",()=>gaze.set(0,0));
 // strands
 const MAX=+(new URLSearchParams(location.search).get("n")||(/Android|iPhone/i.test(navigator.userAgent)?90000:330000)),SEG=4;
@@ -150,11 +152,11 @@ let push=0,cardOn=0,cardFree=false,cardDone=false;
 const ray=new T.Raycaster(),mouse=new T.Vector2(),floor=new T.Plane(Zd,.385),X_=V3(0,0,0);
 let hit=null,last=null,stroke=V3(0,0,0),pend=false,down=false,pet=0,dn=null;const el=ren.domElement;
 // the moving fur is picked through its guide points
-const at=e=>{mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);const o=cat.worldToLocal(ray.ray.origin.clone()),d=ray.ray.direction.clone().applyQuaternion(cat.quaternion.clone().invert());let bt=99,bg=-1;
+const at=e=>{mouse.set(e.clientX/vw()*2-1,1-e.clientY/vh()*2);ray.setFromCamera(mouse,cam);const o=cat.worldToLocal(ray.ray.origin.clone()),d=ray.ray.direction.clone().applyQuaternion(cat.quaternion.clone().invert());let bt=99,bg=-1;
  for(let g=0;g<G;g++){const x=gc[g*3]-o.x,y=gc[g*3+1]-o.y,z=gc[g*3+2]-o.z,t=x*d.x+y*d.y+z*d.z,q=x*x+y*y+z*z-t*t;if(q<.0021&&t<bt){bt=t;bg=g}}
  if(bg<0)return null;const cur=o.addScaledVector(d,bt),i=bg*3;return{cur,rest:V3(gp[i]+cur.x-gc[i],gp[i+1]+cur.y-gc[i+1],gp[i+2]+cur.z-gc[i+2])}};
 el.addEventListener("pointerdown",e=>{dn=[e.clientX,e.clientY];if(at(e)){ctl.enabled=false;down=true;last=null;dn=null;$("tip").style.opacity=0}},true);
-addEventListener("pointerup",e=>{if(dn&&e.target==el&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<5){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);if(ray.ray.intersectPlane(floor,X_)&&X_.length()<2.2){goal=X_.clone();$("tip").style.opacity=0}}dn=null;down=false;ctl.enabled=true;last=null;hit=null;el.style.cursor="grab"});
+addEventListener("pointerup",e=>{if(dn&&e.target==el&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<5){mouse.set(e.clientX/vw()*2-1,1-e.clientY/vh()*2);ray.setFromCamera(mouse,cam);if(ray.ray.intersectPlane(floor,X_)&&X_.length()<2.2){goal=X_.clone();$("tip").style.opacity=0}}dn=null;down=false;ctl.enabled=true;last=null;hit=null;el.style.cursor="grab"});
 el.addEventListener("pointermove",e=>{pend=e});
 // ---------- behaviour ----------
 let bounceV=0,bz=0,sq=0,sqv=0,wind=0,windOn=false,roam=false,goal=null,head_=0,px_=0,py_=0,wk=0,gait=0,act=null,at_=0,hopT=-1,drop=0,dropV=0,bump=0;
@@ -166,7 +168,10 @@ for(const k of["punch","walk","hop","wind"])$(k).onclick=()=>{$("tip").style.opa
 $("old").onclick=()=>{const o=fur.visible;fur.visible=!o;skin.material.uniforms.uOld.value=o?1:0;$("old").classList.toggle("on",o)};
 $("len").oninput=e=>U.uLen.value=+e.target.value;$("soft").oninput=e=>U.uSoft.value=+e.target.value;$("den").oninput=e=>sg.instanceCount=MAX*e.target.value|0;
 sg.instanceCount=MAX;for(const k of['len','soft','den'])$(k).dispatchEvent(new Event('input'));
-const fit=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?28/Math.max(.55,cam.aspect):28;cam.updateProjectionMatrix()};addEventListener("resize",fit);fit();
+// centre the cat in the free space between the tip and the button panel, and zoom out if that space is short
+const fit=()=>{const W=vw(),H=vh(),top=$("tip").getBoundingClientRect().bottom,bot=$("ui").getBoundingClientRect().top,free=Math.max(80,bot-top);
+ ren.setSize(W,H);cam.aspect=W/H;const f=cam.aspect<1?28/Math.max(.55,cam.aspect):28,t=Math.tan(f*Math.PI/360);
+ cam.fov=Math.atan(Math.max(t,Math.tan(14*Math.PI/180)*.8*H/free))*360/Math.PI;cam.setViewOffset(W,H,0,H/2-(top+bot)/2,W,H)};addEventListener("resize",fit);new ResizeObserver(fit).observe($("ui"));fit();
 const q=V3(0,0,0),iq=new T.Quaternion(),acc=V3(0,0,0),paw=V3(0,0,0),tmp=V3(0,0,0);let time=0,first=true;
 const CF=.315,CZ=-.165;const TAP1=.95,TAP2=1.75,HITT=3.02,END=4.7;
 function pose(dt){
