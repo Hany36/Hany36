@@ -18,7 +18,7 @@ let seed=7; const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1
 const ren=new T.WebGLRenderer({antialias:true,alpha:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); document.body.prepend(ren.domElement);
 const S=new T.Scene(), cam=new T.PerspectiveCamera(28,1,.1,20); cam.up.set(0,0,1); 
 const ctl=new OrbitControls(cam,ren.domElement); ctl.enableDamping=true; ctl.enablePan=false; ctl.minDistance=.9; ctl.maxDistance=7; ctl.target.set(.06,-.08,-.03);
-const view=(a,d,h=.22)=>cam.position.set(ctl.target.x+Math.sin(a)*d,ctl.target.y-Math.cos(a)*d,ctl.target.z+h*d); view(1.95,3.0,.15);
+const view=(a,d,h=.22)=>cam.position.set(ctl.target.x+Math.sin(a)*d,ctl.target.y-Math.cos(a)*d,ctl.target.z+h*d); view(1.23,3.0,.15);
 const cat=new T.Group(); S.add(cat);
 
 // guide springs: a coarse set of points on the skin; every strand follows its 3 nearest
@@ -153,7 +153,7 @@ let push=0,cardOn=0,cardFree=false,cardDone=false,hold=false,onHit=null;
 // put what is really being sent on the card: a picture or a line of text, plus how many there are
 function face({img,text,n=1}){const c=c2;if(img||text){c.fillStyle="#fffaf2";c.fillRect(0,0,300,360)}
  if(img){const s=Math.min(img.width,img.height);c.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,20,20,260,260)}
- else if(text){c.fillStyle="#2f3a68";c.fillRect(20,20,260,260);c.fillStyle="#f6ead9";c.font="24px sans-serif";c.textBaseline="top";let y=36,l="";for(const ch of text.replace(/\s+/g," ").slice(0,160)){if(c.measureText(l+ch).width>228){c.fillText(l,36,y);l="";y+=34;if(y>240)break}l+=ch}if(y<=240)c.fillText(l,36,y)}
+ else if(text){c.fillStyle="#2f3a68";c.fillRect(20,20,260,260);c.fillStyle="#f6ead9";c.font="36px sans-serif";c.textBaseline="top";let y=36,l="";for(const ch of text.replace(/\s+/g," ").slice(0,160)){if(c.measureText(l+ch).width>228){c.fillText(l,36,y);l="";y+=44;if(y>236)break}l+=ch}if(y<=236)c.fillText(l,36,y)}
  if(n>1){c.fillStyle="#f3b27a";c.beginPath();c.arc(248,312,36,0,7);c.fill();c.fillStyle="#2a1d18";c.font="bold 30px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(n,248,314);c.textAlign="start"}
  ptx.needsUpdate=true}
 // ---------- interaction ----------
@@ -171,10 +171,10 @@ let bounceV=0,bz=0,sq=0,sqv=0,wind=0,windOn=false,roam=false,goal=null,head_=0,p
 const fwd0=Math.atan2(Fd.y,Fd.x),S01=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},seg=(t,a,b)=>S01((t-a)/(b-a)),bell=(t,a,b)=>t<a||t>b?0:Math.sin(Math.PI*(t-a)/(b-a));
 const Z={pitch:0,yaw:0,hy:0,hp:0,hr:0,low:0,back:0},Y={...Z};// current, target
 window.fx={hop(){if(hopT<0&&bz<=0&&!act)hopT=0},wind(){windOn=!windOn;$("wind").classList.toggle("on",windOn)},
- walk(){roam=!roam;goal=null;$("walk").classList.toggle("on",roam)},punch(){if(act)return;goal=null;roam=false;$("walk").classList.remove("on");act="turn";at_=0;cardFree=cardDone=false;cardOn=0},
+ walk(){roam=!roam;goal=null;$("walk").classList.toggle("on",roam)},punch(){if(act&&act!="face")return;goal=null;roam=false;$("walk").classList.remove("on");act="turn";at_=0;cardFree=cardDone=false;cardOn=0},
  // keep tapping until release(), then knock the card off; hit() runs at the moment it leaves
  send(what,hit){face(what);hold=true;onHit=hit;if(act=="punch"){at_=0;cardFree=cardDone=false;cardOn=0}else fx.punch()},release(){hold=false},
- cancel(){hold=false;onHit=null;if(act=="turn")act=null;else if(act=="punch"&&!cardFree){cardDone=true;at_=3.5}}};
+ cancel(){hold=false;onHit=null;if(act=="turn"){act="face";at_=0}else if(act=="punch"&&!cardFree){cardDone=true;at_=3.5}}};
 if(!APP){for(const k of["punch","walk","hop","wind"])$(k).onclick=()=>{$("tip").style.opacity=0;fx[k]()};
 $("old").onclick=()=>{const o=fur.visible;fur.visible=!o;skin.material.uniforms.uOld.value=o?1:0;$("old").classList.toggle("on",o)};
 $("len").oninput=e=>U.uLen.value=+e.target.value;$("soft").oninput=e=>U.uSoft.value=+e.target.value;$("den").oninput=e=>sg.instanceCount=MAX*e.target.value|0;
@@ -184,14 +184,16 @@ const fit=()=>{const W=vw(),H=vh(),top=$("tip").getBoundingClientRect().bottom,b
  ren.setSize(W,H);cam.aspect=W/H;const f=cam.aspect<1?28/Math.max(.55,cam.aspect):28,t=Math.tan(f*Math.PI/360);
  cam.fov=Math.atan(Math.max(t,Math.tan(14*Math.PI/180)*.8*H/free))*360/Math.PI;cam.setViewOffset(W,H,0,H/2-(top+bot)/2,W,H)};addEventListener("resize",fit);new ResizeObserver(fit).observe($("ui"));fit();
 const q=V3(0,0,0),iq=new T.Quaternion(),acc=V3(0,0,0),paw=V3(0,0,0),tmp=V3(0,0,0);let time=0,first=true;
+const FACE=.32,SIDE=1.22; // how far the cat stands turned away from the viewer: at rest, and side-on for the punch
 const CF=.315,CZ=-.165;const TAP1=.95,TAP2=1.75,HITT=3.02,END=4.7;
 function pose(dt){
  // locomotion
  if(roam&&!goal&&!act)goal=V3((Math.random()-.5)*1.7,(Math.random()-.5)*1.3,0);
+ if(act=="face"&&(goal||roam))act=null;
  let want=0,turn=0;if(goal&&!act){const c=V3(-.0,-.09,0).applyQuaternion(rq(Zd,head_)),dx=goal.x-px_-c.x,dy=goal.y-py_-c.y,ds=Math.hypot(dx,dy);
   if(ds<.12)goal=null;else{let e=Math.atan2(dy,dx)-fwd0-head_;e=Math.atan2(Math.sin(e),Math.cos(e));turn=Math.max(-1,Math.min(1,e*1.6));want=1}}
- if(act=="turn"){const c=Math.atan2(cam.position.y-py_,cam.position.x-px_);let e=c-1.22-fwd0-head_;e=Math.atan2(Math.sin(e),Math.cos(e));turn=Math.max(-1,Math.min(1,e*2.2));at_+=dt;if(Math.abs(e)<.07||at_>3.2){act="punch";at_=0}else want=1}
- wk+=(want-wk)*Math.min(1,dt*4.5);const T0=.92,duty=.64,sp=act=="turn"?.02*wk:.235*wk*(1-.55*Math.abs(turn));
+ if(act=="turn"||act=="face"){const c=Math.atan2(cam.position.y-py_,cam.position.x-px_);let e=c-(act=="turn"?SIDE:FACE)-fwd0-head_;e=Math.atan2(Math.sin(e),Math.cos(e));turn=Math.max(-1,Math.min(1,e*2.2));at_+=dt;if(Math.abs(e)<.07||at_>3.2){act=act=="turn"?"punch":null;at_=0}else want=1}
+ wk+=(want-wk)*Math.min(1,dt*4.5);const T0=.92,duty=.64,sp=act=="turn"||act=="face"?.02*wk:.235*wk*(1-.55*Math.abs(turn));
  gait=(gait+dt/T0*(wk>.03?1:0))%1;head_+=turn*1.15*dt*wk;px_+=Math.cos(fwd0+head_)*sp*dt;py_+=Math.sin(fwd0+head_)*sp*dt;
  // default targets: look towards the viewer while idle, ahead while walking
  for(const k in Y)Y[k]=0;const sway=Math.sin(time*.6);
@@ -203,7 +205,7 @@ function pose(dt){
   const tap=bell(t,TAP1-.16,TAP1+.18)+bell(t,TAP2-.16,TAP2+.18),lift=seg(t,.55,.8)*(1-seg(t,3.35,3.75)),wind_=seg(t,2.15,2.62)*(1-seg(t,2.92,2.99)),smack=seg(t,2.94,HITT)*(1-seg(t,3.22,3.5));
   Y.pitch-=.07*wind_;Y.low+=.022*on;Y.pitch+=.14*smack;Y.back+=.035*wind_-.055*smack;Y.low+=.018*wind_;Y.hp+=.38*seg(t,3.05,3.3)*(1-seg(t,4.0,4.5));Y.hr+=.10*Math.sin(t*26)*.25*wind_;if(t>2.9&&t<3.5)fast=20;
   pw=lift;pf=.085+.105*tap-.045*wind_+.20*smack;pz=.165-.005*tap+.135*wind_-.055*smack;ps=.0-.012*tap-.02*smack;tilt=-.42+.40*tap-1.28*wind_+.02*smack;R.sh=lift*(.012+.06*tap+.085*smack);
-  if(t>END){act=null;cardFree=false}}
+  if(t>END){act="face";at_=0;cardFree=false}}
  // hop: crouch, spring, tuck, land
  if(hopT>=0){hopT+=dt;Y.low=.055;fast=16;if(hopT>.26){hopT=-1;bounceV=1.9;dropV=-.5}}
  if(bz>0||bounceV>0){bz+=bounceV*dt;bounceV-=6.2*dt;Y.pitch-=Math.max(-.22,Math.min(.22,bounceV*.16));fast=14;if(bz<=0){bz=0;dropV+=Math.min(1.5,-bounceV*.75);sqv+=Math.min(1,-bounceV*.4);bounceV=0}}
